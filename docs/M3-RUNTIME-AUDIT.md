@@ -1264,8 +1264,10 @@ exits with `P16EXIT`:
   builds, writes and then reads five files, all open at once.
   `tests/smoke-rt/fopenmax.pl` shows the limit: a sixth file fails
   cleanly with "Too many open files", and opens once another is
-  closed. An `open(STDERR, ">&STDOUT")` takes a stream of its own
-  until it is closed. Open Watcom's runtime has 20.
+  closed. An `open(STDERR, ">&STDOUT")` took a stream of its own
+  until it was closed; since `STDOUT` and `STDERR` keep libc16's
+  `stdout` and `stderr` when reopened (section 11.7) it takes none.
+  Open Watcom's runtime has 20.
 
 **Tests, 2026-11-18, #17's remaining items.**
 - `make test`: 24 passed (`fopen5` new), `fpfmt` todo; 35 of 35 install
@@ -1352,12 +1354,32 @@ What perl16 does (`msdos/bufout.c`, `patches/0013-bufout.patch`):
   stdio behaviour, and the development build's. `$|` still means a
   flush after each `print` and `write`, which now really writes.
 
-**Found while testing, not fixed here.** In the runtime build, `warn`
-and `die` print nothing after `open(STDERR, ">&STDOUT")`. `do_open`
-closes libc16's `stderr` stream, which is its own object rather than
-a slot of the stream table, and the copy is a new stream, so Perl's
-`fprintf(stderr, ...)` writes to a closed stream. The unbuffered build
-did the same. The development build prints the message.
+**Found while testing, fixed since.** In the runtime build, `warn`
+and `die` printed nothing after `open(STDERR, ">&STDOUT")`. `do_open`
+closed libc16's `stderr` stream, which is its own object rather than
+a slot of the stream table, and the copy was a new stream, so Perl's
+`fprintf(stderr, ...)` wrote to a closed stream; libc16 has no
+`freopen` to open it again. `open(FH, ">-")` after reopening `STDOUT`
+lost its output the same way. The unbuffered build did the same; the
+development build worked only because Open Watcom's runtime gives the
+new stream the closed one's slot.
+
+`patches/0015-std-streams.patch` and `msdos/stdredir.c` fix it.
+`STDOUT` and `STDERR` keep libc16's `stdout` and `stderr`: reopening
+one for writing (`>`, `>>`, `>&`) writes what the stream has pending,
+points its own handle, 1 or 2, at the new file with `dup2`, and closes
+the temporary stream; `close` closes only the handle. A child
+inherits the redirected handle, and a reopened `STDERR` no longer
+uses one of libc16's 8 streams (`tests/smoke-rt/fopenmax` now opens a
+fifth file with it open). If the pending output can't be written, the
+`open` fails with the write's `errno`. A pipe, `+<`/`+>` or `>-` gets a
+stream of its own as before, and `stdout` or `stderr` stays on its old
+handle. `tests/smoke/stdredir`, in both builds, covers `warn` and
+`print STDERR` after `>&STDOUT`, `STDERR` to a file, closed and
+appended to, `>-` and a child's output after `STDOUT` is redirected,
+`STDOUT` closed and restored, and `die` after `>&STDOUT`; the runtime
+build without the patch loses five of its nine lines. `PERL.EXE` links
+one more libc16 module, `dup2`.
 
 **Measurements** (DOSBox-X, emulated 8086). Writes from
 `WCOUNT.EXE` (`tests/tools/wcount.c`, which hooks INT 21h function

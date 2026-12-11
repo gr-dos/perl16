@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graham Ollis <plicease@cpan.org>
+Date: Fri, 11 Dec 2026 14:00:00 -0700
+Subject: [PATCH] STDOUT and STDERR keep libc16's stdout and stderr
+
+In the runtime build (P16_RT), warn and die printed nothing after
+open(STDERR, ">&STDOUT"), the usual way to capture errors on DOS.
+do_open() fclose()d libc16's stderr and gave STDERR a new stream, but
+Perl's own code still writes to stderr (warn, die, its other
+messages), and libc16's stderr, an object of its own with no freopen(),
+stays closed. stdout likewise, which open(FH, ">-") uses. Open
+Watcom's runtime gives the new stream the closed one's slot, so the
+development build worked.
+
+- do_open() no longer closes stdout or stderr when it reopens STDOUT
+  or STDERR. When the new file is for writing (">", ">>", ">&", not a
+  pipe, "+" or ">-"), msdos/stdredir.c's p16_stdredir() writes what
+  the stream has pending, points its handle, 1 or 2, at the new file
+  with dup2(), and closes the new stream; the handle keeps the stream.
+  If the pending output can't be written, the open fails with errno
+  from the write.
+- do_close() of STDOUT or STDERR writes the pending output and closes
+  the handle with p16_stdclose(), keeping the stream for a later open.
+
+The development build is unchanged.
+---
+--- a/doio.c
++++ b/doio.c
+@@ -151,6 +151,10 @@
+ 	    result = mypclose(stio->ifp);
+ 	else if (stio->type == '-')
+ 	    result = 0;
++#ifdef P16_RT
++	else if (stio->ifp == stdout || stio->ifp == stderr)
++	    result = 0;		/* perl16: kept; see p16_stdredir below */
++#endif
+ 	else if (stio->ifp != stio->ofp) {
+ 	    if (stio->ofp) {
+ 		result = fclose(stio->ofp);
+@@ -294,6 +298,27 @@
+ 	    stio->type = 's';	/* some OS's return 0 on fstat()ed socket */
+ #endif
+     }
++#ifdef P16_RT
++    /*
++     * perl16: STDOUT and STDERR keep libc16's stdout and stderr, which
++     * Perl's own code writes to (warn, die, ">-"), and their handles are
++     * pointed at the new file (msdos/stdredir.c)
++     */
++    if (writing && mode[1] == '\0' && stio->type != '|'
++      && stio->type != '-') {
++	FILE *std = Nullfp;
++
++	if (stio == stab_io(stabent("STDOUT",TRUE)))
++	    std = stdout;
++	else if (stio == stab_io(stabent("STDERR",TRUE)))
++	    std = stderr;
++	if (std) {
++	    if (p16_stdredir(std, fp) < 0)
++		return FALSE;
++	    fp = std;
++	}
++    }
++#endif
+ #if defined(FCNTL) && defined(F_SETFD)
+     fd = fileno(fp);
+     fcntl(fd,F_SETFD,fd >= 3);
+@@ -510,6 +535,10 @@
+ 	}
+ 	else if (stio->type == '-')
+ 	    retval = TRUE;
++#ifdef P16_RT
++	else if (stio->ifp == stdout || stio->ifp == stderr)
++	    retval = (p16_stdclose(stio->ifp) != EOF);
++#endif
+ 	else {
+ 	    if (stio->ofp && stio->ofp != stio->ifp) {		/* a socket */
+ 		retval = (fclose(stio->ofp) != EOF);

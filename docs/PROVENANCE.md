@@ -39,6 +39,7 @@ its reasons.
 | `0012-fpc-compare.patch` | perl16 | `cmd.c`, `consarg.c`, `doio.c`, `eval.c`, `perl.h`, `str.c` | truth, `<=>`, `>`, `>=` and division by zero with `msdos/p16fp.h`, right under `wcc -fpc` for `-0.0`, subnormals and NaNs (#16) |
 | `0013-bufout.patch` | perl16 | `doio.c`, `eval.c`, `msdos/msdos.c`, `msdos/popen.c`, `perly.c` | buffered output with libc16's `setvbuf` in the runtime build: `STDOUT` and every handle opened for writing but `STDERR`, and pending output written before a duplicated handle, `syswrite`, `binmode` and a child, none of which happens if that write fails (#31) |
 | `0014-popen-command.patch` | perl16 | `msdos/popen.c` | a write pipe keeps its own copy of the command, which it runs at the close; it ran nothing (#31) |
+| `0015-std-streams.patch` | perl16 | `doio.c` | `STDOUT` and `STDERR` keep libc16's `stdout` and `stderr` when reopened or closed, so `warn`, `die` and `>-` still reach them; runtime build only |
 
 ## What `PERL.EXE` is linked from
 
@@ -86,6 +87,7 @@ the procedure for changing the pin.
 | `msdos/harderr.c`, `harderr.h` | the INT 24h handler: fail the call, never prompt, and say why in `$!`; runtime build only (M3.4, #17) |
 | `msdos/ctype16.c`, `ctype16.h` | `<ctype.h>`'s classification as table macros, from libc16's spec; runtime build only (M3.4, #17) |
 | `msdos/bufout.c`, `bufout.h` | buffered output streams with libc16's `setvbuf`: line-buffered on a device, fully buffered otherwise; runtime build only (#31) |
+| `msdos/stdredir.c`, `stdredir.h` | reopening `STDOUT` and `STDERR` by moving handle 1 or 2 with `dup2`, keeping libc16's `stdout` and `stderr`; runtime build only |
 | `msdos/sswitch.c`, `msdos/brk16.asm` | running Perl on a stack segment of its own (SS != DS); M1 experiment, not in the default build |
 | `scripts/audit-include/*` | audit-only stand-ins for what libc16's and libkitchen16's headers lack, used by `scripts/audit-libc16` and never by the build; written from ISO C and POSIX (their `README`; docs/M3-RUNTIME-AUDIT.md, section 2) |
 | `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.21 and libkitchen16 0.02, each checked by its release's SHA-256 |

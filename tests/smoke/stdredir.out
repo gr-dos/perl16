@@ -1,0 +1,9 @@
+warn to STDOUT
+print STDERR to STDOUT
+close: ok
+ERR.TMP: warn to ERR.TMP
+ERR.TMP: warn appended
+OUT.TMP: print to OUT.TMP
+OUT.TMP: print through >-
+OUT.TMP: a child's output
+die to STDOUT

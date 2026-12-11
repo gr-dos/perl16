@@ -116,8 +116,8 @@ size on disk, `CR`s included.
 
 - **Open files.** Five files can be open at once beside `STDIN`,
   `STDOUT` and `STDERR` (libc16's `FOPEN_MAX` is 8). Another `open` fails with "Too many open files" until one is
-  closed. A duplicated handle such as `open(STDERR, ">&STDOUT")` counts
-  while it is open.
+  closed. A duplicated handle such as `open(FH, ">&STDOUT")` counts
+  while it is open; reopening `STDOUT` or `STDERR` doesn't.
 - **Disk and printer errors.** A drive that isn't ready, a
   write-protected disk or a printer out of paper never stops Perl with
   DOS's "Abort, Retry, Fail?". The call fails, and `$!` says why:
