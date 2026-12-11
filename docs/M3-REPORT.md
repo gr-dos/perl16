@@ -247,8 +247,8 @@ None of these is part of `PERL.EXE` or of anything to be distributed:
 - the development build (`make dev`) and the M1 variants (`make
   variants`), kept for comparison;
 - `ERR2OUT.EXE` and `TAILTST.EXE`, small-model test tools that both
-  builds' tests run, `WCOUNT.EXE` and `CATTST.EXE`, the buffering
-  tests' tools (#31), and `FREEMEM.EXE` and `TICKS.EXE`, the probes'
+  builds' tests run, `WCOUNT.EXE`, `WFAIL.EXE` and `CATTST.EXE`, the
+  buffering tests' tools (#31), and `FREEMEM.EXE` and `TICKS.EXE`, the probes'
   tools;
 - `make audit`, which inventories the development build's objects.
 

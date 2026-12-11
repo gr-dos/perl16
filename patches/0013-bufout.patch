@@ -16,9 +16,12 @@ and before system(), libc16_systeme() and spawn run a child
 - doio.c: so does each handle do_open() opens for writing, but STDERR,
   which stays unbuffered, and ">-", which is STDOUT. Duplicating a
   handle ("<&", ">&") first writes what every stream has pending, so
-  the copy's output comes after it.
+  the copy's output comes after it; if that fails, open fails with
+  errno from the write and nothing is duplicated.
 - eval.c: syswrite() and binmode() write the stream's pending output
-  before they use its handle.
+  before they use its handle; if that fails, they fail (syswrite
+  undef, binmode false) with errno from the write, and neither writes
+  to the handle nor changes its mode.
 - msdos/msdos.c: do_aspawn() and do_spawn() write pending output first
   and fail with errno from the write, running nothing, if it fails;
   otherwise a failed write would look like a program not found and
@@ -44,19 +47,24 @@ itself, and is unchanged.
  	do_undump = 0;
 --- a/doio.c
 +++ b/doio.c
-@@ -216,6 +216,11 @@
+@@ -216,6 +216,16 @@
  		else
  		    fd = -1;
  	    }
 +#ifdef P16_RT
-+	    /* perl16: what the handle has pending goes before the copy's
-+	     * output (#31) */
-+	    (void)fflush((FILE *)0);
++	    /*
++	     * perl16: what the streams have pending goes before the copy's
++	     * output. If it can't be written there is no copy, and errno is
++	     * the write's (#31).
++	     */
++	    if (fflush((FILE *)0) == EOF)
++		fp = Nullfp;
++	    else
 +#endif
  	    fp = fdopen(dup(fd),mode);
  	}
  	else {
-@@ -294,6 +299,11 @@
+@@ -294,6 +304,11 @@
  	    stio->ofp = fp;
  	else
  	    stio->ofp = fdopen(fileno(fp),"w");
@@ -70,26 +78,34 @@ itself, and is unchanged.
  }
 --- a/eval.c
 +++ b/eval.c
-@@ -1093,6 +1093,11 @@
+@@ -1093,6 +1093,15 @@
  		optype = (int)str_gnum(st[4]);
  	    else
  		optype = 0;
 +#ifdef P16_RT
-+	    /* perl16: the stream's pending output first (#31) */
-+	    if (stio->ofp)
-+		(void)fflush(stio->ofp);
++	    /*
++	     * perl16: the stream's pending output first. If it can't be
++	     * written, nothing is, and errno is the write's (#31).
++	     */
++	    if (stio->ofp && fflush(stio->ofp) == EOF)
++		anum = -1;
++	    else
 +#endif
  	    anum = write(fileno(stab_io(stab)->ifp), tmps+optype, anum);
  	}
  #ifdef SOCKET
-@@ -2372,6 +2377,11 @@
+@@ -2372,6 +2381,15 @@
  	if (!stab || !(stio = stab_io(stab)) || !(fp = stio->ifp))
  	    goto say_undef;
  #ifdef MSDOS
 +#ifdef P16_RT
-+	/* perl16: pending output was translated in the old mode (#31) */
-+	if (stio->ofp)
-+	    (void)fflush(stio->ofp);
++	/*
++	 * perl16: pending output was translated in the old mode. If it
++	 * can't be written, the mode stays, and errno is the write's (#31).
++	 */
++	if (stio->ofp && fflush(stio->ofp) == EOF)
++	    str_set(str, No);
++	else
 +#endif
  	str_set(str, (setmode(fileno(fp), O_BINARY) != -1) ? Yes : No);
  #else

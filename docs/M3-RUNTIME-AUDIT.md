@@ -1317,6 +1317,13 @@ What perl16 does (`msdos/bufout.c`, `patches/0013-bufout.patch`):
   - `fflush(NULL)` before `dup` for `>&` and `<&`;
   - `fflush` before `syswrite`'s `write` and `binmode`'s `setmode`.
 
+  If that write fails, the operation doesn't happen and fails with
+  `errno` from the write, which libc16 leaves pending: `open` returns
+  false and makes no handle, `syswrite` returns undef and writes
+  nothing, and `binmode` returns false and leaves the mode. Otherwise
+  a `syswrite` would land ahead of the output still pending, and a
+  copy's output ahead of the original's (review of PR #32).
+
   `seek`, `tell`, `close` and `eof` go through libc16's stream
   functions, which handle pending output themselves. `truncate` and
   `flock` are not implemented on DOS. `-s FH` and `stat(FH)` give the
@@ -1403,7 +1410,7 @@ LIBC=1`). "unbuffered" is 0.21 without patch 0013:
 
 **Tests, 2026-12-11, with libc16 0.21.**
 - `make test`: `tests/link` 6 of 6; 27 of 27 smoke (`bufexit` and
-  `bufdie` new, in both builds); 10 of 10 `smoke-rt`; 36 of 36 install.
+  `bufdie` new, in both builds); 11 of 11 `smoke-rt`; 36 of 36 install.
   The new `smoke-rt` cases:
   - `bufout` covers files written and appended across many buffers,
     and the order of output around `system`, backticks, a child
@@ -1419,6 +1426,13 @@ LIBC=1`). "unbuffered" is 0.21 without patch 0013:
     `print` and `close` fail with "No space left on device"; `system`
     returns -1 with that error and runs nothing until the file is
     closed, then runs.
+  - `bufflush` runs Perl under `WFAIL.EXE` (`tests/tools/wfail.c`),
+    which hooks INT 21h and fails every other write of output starting
+    with `~` with DOS error 5. With such output pending, `syswrite`,
+    `binmode` and `open(D, ">&F")` each fail with "Permission denied",
+    and the files show that the `write` didn't happen, that the stream
+    stayed in text mode, and that `D` was never opened; the same
+    without `~` succeed. The retry at `close` writes the output.
 
   The unbuffered build passes `bufout` and `bufdisk`'s ordering lines
   but not `bufcount`.

@@ -151,7 +151,10 @@ Output is buffered, as Perl's is on Unix:
   fit, and the failure may only show at `close`, so check what `close`
   returns. Until there is room again or that file is closed, `system`,
   `exec`, backticks and piped opens fail with the same error and run
-  nothing, so that no command runs with output missing.
+  nothing, so that no command runs with output missing. So do
+  `open(FH, ">&OTHER")` and `"<&"`, and on that file `syswrite` and
+  `binmode`, which would otherwise put their output ahead of what is
+  pending or change how pending text is written.
 
 ## Globbing
 

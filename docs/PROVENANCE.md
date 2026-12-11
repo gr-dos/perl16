@@ -37,7 +37,7 @@ its reasons.
 | `0010-randbits.patch` | perl16 | `msdos/config.h` | `RANDBITS` 15: both runtimes' `rand()` gives 15 bits (#16) |
 | `0011-sprintf-snprintf.patch` | perl16 | `doarg.c` | `do_sprintf()` formats each conversion with `snprintf()`, cut to 1,023 bytes, rather than overrunning `buf` (#16) |
 | `0012-fpc-compare.patch` | perl16 | `cmd.c`, `consarg.c`, `doio.c`, `eval.c`, `perl.h`, `str.c` | truth, `<=>`, `>`, `>=` and division by zero with `msdos/p16fp.h`, right under `wcc -fpc` for `-0.0`, subnormals and NaNs (#16) |
-| `0013-bufout.patch` | perl16 | `doio.c`, `eval.c`, `msdos/msdos.c`, `msdos/popen.c`, `perly.c` | buffered output with libc16's `setvbuf` in the runtime build: `STDOUT` and every handle opened for writing but `STDERR`, and pending output written before a duplicated handle, `syswrite`, `binmode` and a child (#31) |
+| `0013-bufout.patch` | perl16 | `doio.c`, `eval.c`, `msdos/msdos.c`, `msdos/popen.c`, `perly.c` | buffered output with libc16's `setvbuf` in the runtime build: `STDOUT` and every handle opened for writing but `STDERR`, and pending output written before a duplicated handle, `syswrite`, `binmode` and a child, none of which happens if that write fails (#31) |
 | `0014-popen-command.patch` | perl16 | `msdos/popen.c` | a write pipe keeps its own copy of the command, which it runs at the close; it ran nothing (#31) |
 
 ## What `PERL.EXE` is linked from
@@ -58,7 +58,7 @@ linked has no entry in its library's record (docs/M3-REPORT.md,
 section 3). Open Watcom's compiler, assembler and linker are used as
 build tools only. The development build (`make dev`), the M1 variants
 and the test tools `ERR2OUT.EXE`, `TAILTST.EXE`, `WCOUNT.EXE`,
-`CATTST.EXE`, `FREEMEM.EXE` and `TICKS.EXE` are linked with Open Watcom's runtime and are never
+`WFAIL.EXE`, `CATTST.EXE`, `FREEMEM.EXE` and `TICKS.EXE` are linked with Open Watcom's runtime and are never
 distributed.
 
 ## Generated files

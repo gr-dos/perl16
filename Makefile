@@ -393,14 +393,21 @@ $(DEV)/ERR2OUT.EXE: tests/tools/err2out.c $(TOOLS_ENV)
 	  wlink option quiet system dos name $@ file $(DEV)/err2out.obj
 
 # WCOUNT.EXE runs a command and counts its DOS writes, for
-# tests/smoke-rt's buffering cases and scripts/bench, and CATTST.EXE
-# copies its standard input to its standard output, to read a write
-# pipe (#31); test tools like ERR2OUT.EXE.
+# tests/smoke-rt's buffering cases and scripts/bench, WFAIL.EXE runs one
+# making some of its writes fail, and CATTST.EXE copies its standard
+# input to its standard output, to read a write pipe (#31); test tools
+# like ERR2OUT.EXE.
 $(DEV)/WCOUNT.EXE: tests/tools/wcount.c $(TOOLS_ENV)
 	mkdir -p $(DEV)
 	$(WATCOM_ENV) && $(CC) -q -zq -ms -0 -bt=dos -I$$WATCOM/h \
 	  -fo=$(DEV)/wcount.obj $< && \
 	  wlink option quiet system dos name $@ file $(DEV)/wcount.obj
+
+$(DEV)/WFAIL.EXE: tests/tools/wfail.c $(TOOLS_ENV)
+	mkdir -p $(DEV)
+	$(WATCOM_ENV) && $(CC) -q -zq -ms -0 -bt=dos -I$$WATCOM/h \
+	  -fo=$(DEV)/wfail.obj $< && \
+	  wlink option quiet system dos name $@ file $(DEV)/wfail.obj
 
 $(DEV)/CATTST.EXE: tests/tools/cattst.c $(TOOLS_ENV)
 	mkdir -p $(DEV)
@@ -412,15 +419,16 @@ $(DEV)/CATTST.EXE: tests/tools/cattst.c $(TOOLS_ENV)
 # the smoke tests, tests/smoke-rt, the cases only the runtime build has
 # (system() with %ENV, #22, with TAILTST.EXE; numeric comparisons, #16,
 # with FPCTST.EXE; the INT 24h handler and the ctype table, #17, with
-# HARDTST.EXE and CTYPETST.EXE; buffered output, #31, with WCOUNT.EXE and
-# CATTST.EXE), and the installation tests, EXECLTST.EXE among them.
+# HARDTST.EXE and CTYPETST.EXE; buffered output, #31, with WCOUNT.EXE,
+# WFAIL.EXE and CATTST.EXE), and the installation tests, EXECLTST.EXE among them.
 test: test-link test-provenance $(RT)/PERL.EXE $(RT_TEST_TOOLS) $(RT)/EXECLTST.EXE \
   $(DEV)/TAILTST.EXE $(RT)/FPCTST.EXE $(RT)/HARDTST.EXE $(RT)/CTYPETST.EXE \
-  $(DEV)/WCOUNT.EXE $(DEV)/CATTST.EXE
+  $(DEV)/WCOUNT.EXE $(DEV)/WFAIL.EXE $(DEV)/CATTST.EXE
 	BUILD=rt perl tests/run-dos $(RT)/PERL.EXE tests/smoke
 	WORK=build/run-dos-rt BUILD=rt \
 	  FILES="$(DEV)/TAILTST.EXE $(RT)/FPCTST.EXE $(RT)/HARDTST.EXE \
-	  $(RT)/CTYPETST.EXE $(DEV)/WCOUNT.EXE $(DEV)/CATTST.EXE" \
+	  $(RT)/CTYPETST.EXE $(DEV)/WCOUNT.EXE $(DEV)/WFAIL.EXE \
+	  $(DEV)/CATTST.EXE" \
 	  perl tests/run-dos $(RT)/PERL.EXE tests/smoke-rt
 	perl tests/run-install $(RT)/PERL.EXE $(RT_TEST_TOOLS) $(RT)/EXECLTST.EXE
 
