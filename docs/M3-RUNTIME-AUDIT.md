@@ -1473,6 +1473,39 @@ LIBC=1`). "unbuffered" is 0.21 without patch 0013:
   streams before any stream refills from DOS (its `tests/stdbuf`
   checks that).
 
+**Whole numbers to text (#34).** After buffering, `print`'s time was
+number formatting. `str_2ptr` turns every number into text with
+`sprintf("%.20g")`, which in this build is libkitchen16's `%g` in
+software floating point, a loop counter or a numeric hash key
+included. `patches/0016-intstr.patch` calls `p16_intstr`
+(`msdos/p16fp.c`) first. For a whole number with |x| < 2^31, it writes
+the digits itself, with three `-fpc` helper calls (a comparison, and
+conversion to `long` and back) and long division only above 16 bits.
+Everything else goes to `sprintf` as before: fractions, larger
+numbers, `-0` (which `%.20g` gives as `-0`), infinities and NaNs. Its
+tests read the double's bits, and NaNs are out before the `>`
+comparison, so none is one `-fpc` gets wrong (section 11.5).
+`PERL.EXE` grows 416 bytes to 267,138; DGROUP is unchanged, 176 bytes
+free.
+
+`scripts/bench LIBC=1`, emulated seconds:
+
+| | arith | string | regex | hash | subs | read | bigint | print | ctype |
+|---|---|---|---|---|---|---|---|---|---|
+| development build | 18.6 | 9.2 | 9.3 | 13.7 | 14.4 | 10.0 | 158.3 | 39.4 | 53.5 |
+| before (#33) | 40.3 | 11.6 | 10.6 | 22.1 | 17.5 | 17.7 | 185.1 | 57.5 | 67.0 |
+| with #34 | 40.3 | 11.6 | 10.6 | 17.8 | 17.4 | 17.7 | 180.1 | 36.5 | 67.0 |
+
+`print` is now faster than in the development build, whose Open
+Watcom `sprintf` takes the long way. `hash` (numeric keys) gains 4.3 s
+and `bigint` 5 s. `arith` is arithmetic, not formatting, and doesn't
+change. `tests/smoke/numstr`, in both builds, checks `"" . $x` against
+`sprintf("%.20g", $x)`, which still formats in full, for 1,110
+values:
+- whole numbers around 0, 2^16, long's limits and beyond, every power
+  of 2 to 2^39 and of 10 to 10^17, each ±1, and -3000 to 3000;
+- fractions, `-0`, infinities and a NaN.
+
 ## 12. Issue breakdown
 
 These issues were opened from this audit. Each one's scope is the row

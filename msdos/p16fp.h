@@ -31,6 +31,7 @@ extern volatile double p16_zero;	/* 0.0, in p16fp.c */
 int p16_isnan(double x);
 int p16_gt(double a, double b);
 int p16_ge(double a, double b);
+int p16_intstr(char *s, double x);
 
 #else
 
