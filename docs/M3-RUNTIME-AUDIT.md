@@ -11,7 +11,7 @@ Measured on 2026-11-17 with:
 
 - Open Watcom 2026-10-01-Build, the snapshot both libc16 0.04 and 0.07 pin;
 - libc16 0.07 (then the latest release, `c23f0c7`), pinned at the time in
-  `scripts/fetch-libc16` (perl16 now pins libc16 0.15 and libkitchen16
+  `scripts/fetch-libc16` (perl16 now pins libc16 0.21 and libkitchen16
   0.02: sections 11.6 and 11.7);
 - Perl 3.044 plus `patches/0001`–`0008`, as at the M2 merge (`51df9eb`).
 
@@ -1290,6 +1290,167 @@ record. `EXETEST.EXE` and `ETEMPTST.EXE` are built like the runtime
 build. [M3-REPORT.md](M3-REPORT.md) has the result, the measurements
 and what is left for M4.
 
+**libc16 0.21 and buffered output (#31).** libc16 0.16
+([libc16#34](https://github.com/gr-dos/libc16/issues/34)) added C89's
+`setvbuf` and `setbuf`, but starts every stream unbuffered, so pinning
+it changes nothing by itself. perl16 pins 0.21
+(`sha256=5d829957…2ef52`, from its release's `.sha256`), not 0.16,
+because 0.21 fixes the buffering engine's binary writes
+([libc16#45](https://github.com/gr-dos/libc16/issues/45)). 0.17 to 0.20
+add update modes for `fopen`, `memchr`, `_doserrno` and the file-time
+calls, word-at-a-time `memcpy` and `memset`, and an opt-in
+`libc16_glob`. The headers change only by additions (`<stdio.h>`'s
+buffering, `<dos.h>`, `<errno.h>`, `<string.h>`, `<libc16.h>`). `FILE`
+keeps its size and layout, and the Open Watcom snapshot is the same,
+so libkitchen16 stays at 0.02; its tests pass with it.
+
+What perl16 does (`msdos/bufout.c`, `patches/0013-bufout.patch`):
+- `p16_bufout(fp)` gives a stream a buffer from libc16's far heap:
+  line-buffered with `BUFSIZ` (512) bytes if `isatty`, fully buffered
+  with `P16_FILEBUF` (512) bytes otherwise. If `malloc` fails, the
+  stream stays unbuffered and correct. `STDERR` is never buffered.
+- `perly.c` calls it for `STDOUT` first thing in `main`, and `do_open`
+  for every handle it opens for writing or appending, a write pipe's
+  file and a duplicated handle included, except `STDERR` and `>-`.
+- Before Perl uses a stream's handle itself, it writes what the stream
+  has pending:
+  - `fflush(NULL)` before `dup` for `>&` and `<&`;
+  - `fflush` before `syswrite`'s `write` and `binmode`'s `setmode`.
+
+  If that write fails, the operation doesn't happen and fails with
+  `errno` from the write, which libc16 leaves pending: `open` returns
+  false and makes no handle, `syswrite` returns undef and writes
+  nothing, and `binmode` returns false and leaves the mode. Otherwise
+  a `syswrite` would land ahead of the output still pending, and a
+  copy's output ahead of the original's (review of PR #32).
+
+  `seek`, `tell`, `close` and `eof` go through libc16's stream
+  functions, which handle pending output themselves. `truncate` and
+  `flock` are not implemented on DOS. `-s FH` and `stat(FH)` give the
+  size without pending output, as with stdio on Unix.
+- **Children.** libc16 writes every stream's pending output before
+  `system`, `libc16_systeme` and the spawn functions run a child, and
+  runs none if that write fails. `do_aspawn` and `do_spawn` flush
+  first themselves and return -1 with `errno` from the write. Without
+  that, `do_spawn` would take the failure as a program that can't be
+  found and retry the command through the shell. `exec` (`exec16.c`)
+  gets -1 and the write's `errno` from libc16's spawn.
+- **Write pipes.** `mypclose` closes the temporary file before it runs
+  the command, and doesn't run it if the close fails. Testing this
+  found that write pipes had never run their command, in either build:
+  `mypopen` kept a pointer to the command, which `do_open` frees when
+  the open returns, so the shell got `" <PLxxxxxx.TMP"`.
+  `patches/0014-popen-command.patch` keeps a copy.
+- **Termination.** `exit`, `die` (`fatal` calls `exit`) and the end of
+  the script write pending output (libc16's `bufexit`). A stack
+  overflow (`stk16.asm`, INT 21h function 4Ch) and Ctrl-C do not, as in
+  the development build.
+- **Order.** `STDOUT` and `STDERR` stay in order only while `$|` is set
+  on `STDOUT`. Otherwise `STDERR`'s output overtakes `STDOUT`'s pending
+  output: after `open(STDERR, ">&STDOUT")` with output redirected to a
+  file, an error message comes before earlier output. This is Perl 3's
+  stdio behaviour, and the development build's. `$|` still means a
+  flush after each `print` and `write`, which now really writes.
+
+**Found while testing, not fixed here.** In the runtime build, `warn`
+and `die` print nothing after `open(STDERR, ">&STDOUT")`. `do_open`
+closes libc16's `stderr` stream, which is its own object rather than
+a slot of the stream table, and the copy is a new stream, so Perl's
+`fprintf(stderr, ...)` writes to a closed stream. The unbuffered build
+did the same. The development build prints the message.
+
+**Measurements** (DOSBox-X, emulated 8086). Writes from
+`WCOUNT.EXE` (`tests/tools/wcount.c`, which hooks INT 21h function
+40h):
+
+| `print` workload (2,000 lines of four items, 48,890 bytes) | DOS writes |
+|---|---|
+| unbuffered (libc16 0.15, or 0.21 without `setvbuf`) | 8,000 |
+| 512-byte buffer | 96 |
+
+Emulated seconds at 315 cycles per millisecond (`scripts/bench
+LIBC=1`). "unbuffered" is 0.21 without patch 0013:
+
+| seconds | startup | arith | string | regex | hash | subs | read | bigint | print | ctype |
+|---|---|---|---|---|---|---|---|---|---|---|
+| development | 0.3 | 18.6 | 9.2 | 9.3 | 13.7 | 14.4 | 10.0 | 158.3 | 39.4 | 53.5 |
+| runtime, libc16 0.15 (above) | 0.4 | 40.4 | 12.1 | 11.4 | 23.1 | 18.2 | 18.8 | 192.8 | 59.7 | 131.1 |
+| runtime, 0.21, unbuffered | 0.3 | 40.3 | 11.6 | 10.5 | 22.1 | 17.5 | 17.5 | 185.1 | 59.6 | 67.0 |
+| runtime, 0.21, 512-byte buffers | 0.3 | 40.3 | 11.6 | 10.6 | 22.1 | 17.5 | 17.7 | 185.2 | 57.5 | 67.0 |
+| runtime, 0.21, 4 KB file buffers | 0.3 | 40.3 | 11.6 | 10.6 | 22.1 | 17.5 | 17.7 | 185.2 | 57.5 | 67.0 |
+
+- **`print` gains only 2.1 s (4%)** from 7,904 fewer writes. Under
+  DOSBox-X a DOS call costs almost no emulated time. On real hardware,
+  where each write goes through DOS and its disk buffers, the gain
+  should be larger; that is not measured. The workload's gap to the
+  development build is number formatting, not output. Split up:
+
+  | seconds | dev | 0.21 unbuffered | 0.21 buffered |
+  |---|---|---|---|
+  | `print F "line ", "xx", " of the output", "\n"` × 2,000 | 26.7 | 28.2 | 26.3 |
+  | `$s = "line " . $i` × 2,000 (no output) | 26.4 | 48.6 | 48.5 |
+  | `$s = "line " . "xx"` × 2,000 (no output) | 10.6 | 13.8 | 13.8 |
+
+  Printing strings is now as fast as in the development build. Turning
+  `$i` into a string (`%.20g`, through libkitchen16's software floating
+  point) takes about 17 s longer per 2,000 numbers than Open Watcom's
+  emulated x87. That is section 11.5's cost, as in `arith`.
+- **`ctype` halved** (131.1 to 67.0 s) and `bigint`, `read` and `hash`
+  are 4–7% faster with 0.21 alone. This is libc16 0.19's word-at-a-time
+  `memcpy` and `memset`, which the tokenizer and Perl's string copies
+  call constantly.
+- **Size.** `PERL.EXE` is 265,986 bytes, against 263,310 with 0.15
+  (+2,676). `DGROUP` has 176 bytes free, against 224. 0.21's own
+  members take 16 bytes, and the buffering engine (`setvbuf`, `bufio`,
+  `bufexit`) 32. `RT_DGROUP_MIN_FREE` (128) still holds.
+- **The memory a child gets** (`scripts/child-mem`): 293,936 bytes at
+  the start, against 297,616 with 0.15. 2,480 bytes of that is the
+  larger image, and the rest is `STDOUT`'s buffer and its heap block.
+  Each file open for writing holds 512 bytes more until it is closed.
+
+**Tests, 2026-12-11, with libc16 0.21.**
+- `make test`: `tests/link` 6 of 6; 27 of 27 smoke (`bufexit` and
+  `bufdie` new, in both builds); 11 of 11 `smoke-rt`; 36 of 36 install.
+  The new `smoke-rt` cases:
+  - `bufout` covers files written and appended across many buffers,
+    and the order of output around `system`, backticks, a child
+    reading a file Perl wrote, a write pipe (`CATTST.EXE`, which copies
+    its input), `syswrite`, `binmode`, a duplicated handle, and
+    `STDOUT`/`STDERR` with and without `$|`.
+  - `bufcount` runs Perl under `WCOUNT.EXE` (new `# run:` line in
+    `tests/run-dos`). It checks the exact counts: 96 writes for the
+    `print` workload, one per `print` with `$|` set and one at the
+    close without, and 2 for 100 lines of redirected `STDOUT`.
+  - `bufdisk` fills a 160 KB floppy (new `# floppy:` line: a blank
+    FAT12 image made by `tests/run-dos` and mounted with `imgmount`).
+    `print` and `close` fail with "No space left on device"; `system`
+    returns -1 with that error and runs nothing until the file is
+    closed, then runs.
+  - `bufflush` runs Perl under `WFAIL.EXE` (`tests/tools/wfail.c`),
+    which hooks INT 21h and fails every other write of output starting
+    with `~` with DOS error 5. With such output pending, `syswrite`,
+    `binmode` and `open(D, ">&F")` each fail with "Permission denied",
+    and the files show that the `write` didn't happen, that the stream
+    stayed in text mode, and that `D` was never opened; the same
+    without `~` succeed. The retry at `close` writes the output.
+
+  The unbuffered build passes `bufout` and `bufdisk`'s ordering lines
+  but not `bufcount`.
+- `make test-t`: 53 of 72, the baseline.
+- `make test-dev`: 26 passed, `fpfmt` todo; 35 of 35 install.
+  `bufexit` and `bufdie` pass there too: Open Watcom's runtime buffers
+  and flushes at exit.
+- `make audit`: all 25 sources compile.
+- The link map has `LIBC16L.LIB` (107 modules, `setvbuf`, `bufio`,
+  `bufexit` and `bufhook` among them) and `LIBK16L.LIB` (36), and
+  nothing of Open Watcom's runtime. check-provenance finds every module
+  in libc16's record; `systeme` is still prose-only.
+- Not tested: a prompt on the console before `<STDIN>`. The harness
+  redirects `STDOUT`, and DOSBox-X's screen can't be captured.
+  `<STDIN>` reads through `getc`, and libc16 writes line-buffered
+  streams before any stream refills from DOS (its `tests/stdbuf`
+  checks that).
+
 ## 12. Issue breakdown
 
 These issues were opened from this audit. Each one's scope is the row
@@ -1304,6 +1465,7 @@ below, and its detail is the section of this document it cites.
 | [#15](https://github.com/gr-dos/perl16/issues/15) | M3.3: create gr-dos/libkitchen16 | section 11: `fpc`, `fmt`, `fmtio`, `conv`, `math` | M3.3 | implemented in [libkitchen16#1](https://github.com/gr-dos/libkitchen16/pull/1), released in 0.01 (now 0.02); `fpfmt` passes in the runtime build, which `make test-rt` requires: done |
 | [#16](https://github.com/gr-dos/perl16/issues/16) | M3.4: perl16 sources against libc16's headers | section 5.3, 7.9, 7.10: declarations and includes, `__cdecl` callbacks, `<stdarg.h>`, `stdaux`/`stdprn`, `_hdopen`, `RANDBITS` | M3.4 | done: the runtime build (section 11.7), with `-wx`, `RANDBITS`, `snprintf`, the `-fpc` comparisons and `t/` under it last |
 | [#17](https://github.com/gr-dos/perl16/issues/17) | M3.4: perl16's DOS shims for libc16 | sections 6.2–6.6, 7.1, 7.5–7.7, 10: `environ`, `exec` emulation, the piped-open temporary file, `stk16.asm` on `_end`, the INT 24h handler, the ctype and stream-buffering measurements | M3.4 | done: the runtime build (section 11.7), with the INT 24h handler, the stack, the ctype table and the measurements last |
+| [#31](https://github.com/gr-dos/perl16/issues/31) | M3.4: pin libc16 0.16 and buffer Perl's output streams with setvbuf | section 11.7: `setvbuf` on `STDOUT` and written handles, flushes before handle use and children, `$|`, termination, measurements | M3.4 | done: libc16 0.21 pinned (section 11.7) |
 
 The libkitchen16 issue was opened in perl16 because the repository did
 not exist yet. M3.3 has since created it (section 11.5), and its own
@@ -1318,7 +1480,9 @@ libkitchen16 0.02; the counts in sections 4 to 6 are against 0.07.
 [libc16#30](https://github.com/gr-dos/libc16/issues/30), the heap's
 quadratic time, which M3.4 found, is fixed in 0.14 (#21), and
 [libc16#31](https://github.com/gr-dos/libc16/issues/31), `libc16_systeme`, is
-in 0.15, which perl16 now pins (#22; section 11.7).
+in 0.15 (#22). [libc16#34](https://github.com/gr-dos/libc16/issues/34),
+buffered output, which M3.4 measured, is in 0.16, and perl16 now pins
+0.21 and uses it (#31; section 11.7).
 
 ## 13. Reproducing
 

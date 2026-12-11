@@ -111,10 +111,11 @@ DEV_OBJS    = $(DEV)/stk16.obj $(PERL_NAMES:%=$(DEV)/%.obj) \
 # the include path and the link. RT_NAMES are perl16's for this build
 # alone: environ and the exec family, which libc16 doesn't have, the
 # numeric tests -fpc gets wrong (p16fp.h), the INT 24h handler
-# (harderr.c), and <ctype.h> as a table (ctype16.c); p16init.asm puts
-# environ's set-up and the handler's in libc16's init table.
+# (harderr.c), <ctype.h> as a table (ctype16.c), and buffered output
+# streams (bufout.c, #31); p16init.asm puts environ's set-up and the
+# handler's in libc16's init table.
 RT          := build/rt
-RT_NAMES    = environ exec16 p16fp harderr ctype16
+RT_NAMES    = environ exec16 p16fp harderr ctype16 bufout
 RT_CFLAGS   = -q -zq -zl -zld -x -ml -0 -fpc -zc -bt=dos -DMSDOS \
               -DCRIPPLED_CC -DP16_RT -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos \
               -I$(LIBKITCHEN16_DIR)/include -I$(LIBC16_DIR)/include
@@ -391,18 +392,43 @@ $(DEV)/ERR2OUT.EXE: tests/tools/err2out.c $(TOOLS_ENV)
 	  -fo=$(DEV)/err2out.obj $< && \
 	  wlink option quiet system dos name $@ file $(DEV)/err2out.obj
 
+# WCOUNT.EXE runs a command and counts its DOS writes, for
+# tests/smoke-rt's buffering cases and scripts/bench, WFAIL.EXE runs one
+# making some of its writes fail, and CATTST.EXE copies its standard
+# input to its standard output, to read a write pipe (#31); test tools
+# like ERR2OUT.EXE.
+$(DEV)/WCOUNT.EXE: tests/tools/wcount.c $(TOOLS_ENV)
+	mkdir -p $(DEV)
+	$(WATCOM_ENV) && $(CC) -q -zq -ms -0 -bt=dos -I$$WATCOM/h \
+	  -fo=$(DEV)/wcount.obj $< && \
+	  wlink option quiet system dos name $@ file $(DEV)/wcount.obj
+
+$(DEV)/WFAIL.EXE: tests/tools/wfail.c $(TOOLS_ENV)
+	mkdir -p $(DEV)
+	$(WATCOM_ENV) && $(CC) -q -zq -ms -0 -bt=dos -I$$WATCOM/h \
+	  -fo=$(DEV)/wfail.obj $< && \
+	  wlink option quiet system dos name $@ file $(DEV)/wfail.obj
+
+$(DEV)/CATTST.EXE: tests/tools/cattst.c $(TOOLS_ENV)
+	mkdir -p $(DEV)
+	$(WATCOM_ENV) && $(CC) -q -zq -ms -0 -bt=dos -I$$WATCOM/h \
+	  -fo=$(DEV)/cattst.obj $< && \
+	  wlink option quiet system dos name $@ file $(DEV)/cattst.obj
+
 # The tests (the runtime build's PERL.EXE, M3.4): check-link's own test,
 # the smoke tests, tests/smoke-rt, the cases only the runtime build has
 # (system() with %ENV, #22, with TAILTST.EXE; numeric comparisons, #16,
 # with FPCTST.EXE; the INT 24h handler and the ctype table, #17, with
-# HARDTST.EXE and CTYPETST.EXE), and the installation tests, EXECLTST.EXE
-# among them.
+# HARDTST.EXE and CTYPETST.EXE; buffered output, #31, with WCOUNT.EXE,
+# WFAIL.EXE and CATTST.EXE), and the installation tests, EXECLTST.EXE among them.
 test: test-link test-provenance $(RT)/PERL.EXE $(RT_TEST_TOOLS) $(RT)/EXECLTST.EXE \
-  $(DEV)/TAILTST.EXE $(RT)/FPCTST.EXE $(RT)/HARDTST.EXE $(RT)/CTYPETST.EXE
+  $(DEV)/TAILTST.EXE $(RT)/FPCTST.EXE $(RT)/HARDTST.EXE $(RT)/CTYPETST.EXE \
+  $(DEV)/WCOUNT.EXE $(DEV)/WFAIL.EXE $(DEV)/CATTST.EXE
 	BUILD=rt perl tests/run-dos $(RT)/PERL.EXE tests/smoke
 	WORK=build/run-dos-rt BUILD=rt \
 	  FILES="$(DEV)/TAILTST.EXE $(RT)/FPCTST.EXE $(RT)/HARDTST.EXE \
-	  $(RT)/CTYPETST.EXE" \
+	  $(RT)/CTYPETST.EXE $(DEV)/WCOUNT.EXE $(DEV)/WFAIL.EXE \
+	  $(DEV)/CATTST.EXE" \
 	  perl tests/run-dos $(RT)/PERL.EXE tests/smoke-rt
 	perl tests/run-install $(RT)/PERL.EXE $(RT_TEST_TOOLS) $(RT)/EXECLTST.EXE
 

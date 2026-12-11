@@ -47,6 +47,7 @@
 #include "p16fp.h"		/* comparisons -fpc gets wrong (#16) */
 #include "harderr.h"		/* the INT 24h handler (#17) */
 #include "ctype16.h"		/* <ctype.h> as table macros (#17) */
+#include "bufout.h"		/* buffered output streams (#31) */
 
 /* $!'s text, with what a critical error recorded (harderr.c) */
 #define strerror p16_strerror

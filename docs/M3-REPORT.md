@@ -62,7 +62,7 @@ Section 8 has the commands that reproduce every number.
 | M3.1 | the runtime inventory, the ownership of every symbol, and the decisions: libkitchen16 go, `-fpc` software floating point, an INT 24h handler in perl16 | #13, #18; M3-RUNTIME-AUDIT.md sections 1–12 |
 | M3.2 | libc16 0.08–0.15: `atexit`, `time`, `rand`, `dup`, `setjmp`, `system` and the spawn family, `signal`, the heap's quadratic time fixed, `libc16_systeme` | gr-dos/libc16#19–#22, #27, #30, #31; pinned in #19, #20 |
 | M3.3 | libkitchen16 0.02: the `-fpc` helpers, the `printf` family, `strtod`, `<math.h>` | gr-dos/libkitchen16#1, #6; #15, #23 |
-| M3.4 | the runtime build: perl16 compiled against both libraries' headers, its own DOS shims, and the switch to it | #16, #17, #20, #24, #25, #26, and this report's PR |
+| M3.4 | the runtime build: perl16 compiled against both libraries' headers, its own DOS shims, and the switch to it; since the report, libc16 0.21 and buffered output | #16, #17, #20, #24, #25, #26, this report's PR, and #31 |
 
 perl16's own code for the runtime build is in `msdos/`
 ([PROVENANCE.md](PROVENANCE.md)):
@@ -204,8 +204,11 @@ millisecond; `LIBC=1` adds `print` and `ctype`):
   development build ran inline 8087 code under Open Watcom's emulator.
   Perl 3's numbers are all `double`, so every workload pays some of
   it.
-- **`print`** writes each item to DOS: libc16's output is unbuffered.
-  Buffered output is proposed in gr-dos/libc16#34.
+- **`print`** wrote each item to DOS: libc16's output was unbuffered.
+  Since #31, output is buffered (libc16 0.21's `setvbuf`) and the
+  workload makes 96 writes instead of 8,000. Under DOSBox-X that saves
+  only 2 s: most of the gap is formatting the line numbers in software
+  floating point (M3-RUNTIME-AUDIT.md, section 11.7).
 - **`ctype`** measures `\w`, `\s` and `\d` matching and the tokenizer.
   `msdos/ctype16.c`'s table saves 4–5% of it (M3-RUNTIME-AUDIT.md,
   section 11.7); the rest of its gap isn't measured yet.
@@ -244,7 +247,8 @@ None of these is part of `PERL.EXE` or of anything to be distributed:
 - the development build (`make dev`) and the M1 variants (`make
   variants`), kept for comparison;
 - `ERR2OUT.EXE` and `TAILTST.EXE`, small-model test tools that both
-  builds' tests run, and `FREEMEM.EXE` and `TICKS.EXE`, the probes'
+  builds' tests run, `WCOUNT.EXE`, `WFAIL.EXE` and `CATTST.EXE`, the
+  buffering tests' tools (#31), and `FREEMEM.EXE` and `TICKS.EXE`, the probes'
   tools;
 - `make audit`, which inventories the development build's objects.
 

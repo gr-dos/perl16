@@ -89,7 +89,7 @@ fixtures in `tests/provenance` change with it.
 |---|---|---|
 | Perl 3.044, Larry Wall; the MS-DOS port, Diomidis Spinellis | GPL-1.0-or-later (`README`, `Copying`) | the copyright notices and the GPL text with the binary (GPL v1, sections 1 and 3); the complete corresponding source, or a written offer valid for three years (section 3a or 3b) |
 | perl16's patches and `msdos/` | **not yet chosen** (README.md; M0-AUDIT.md, section 3) | must be GPL-compatible, since `PERL.EXE` is a work based on Perl |
-| libc16 0.15 | MIT, "Copyright (c) 2026 Graham Ollis" (`LICENSE`) | the copyright and permission notice in all copies or substantial portions; MIT is compatible with the GPL |
+| libc16 0.21 | MIT, "Copyright (c) 2026 Graham Ollis" (`LICENSE`) | the copyright and permission notice in all copies or substantial portions; MIT is compatible with the GPL |
 | libkitchen16 0.02 | MIT, same notice | the same |
 | the parser, `perl.c` from Bison 3.8.2 | the grammar's terms, by Bison's skeleton exception (M0-AUDIT.md, section 3) | nothing beyond Perl's |
 
@@ -160,7 +160,7 @@ needs a new library release. perl16 then:
    and records the new SHA-256 in docs/PROVENANCE.md.
 
 Today's pins:
-- libc16 0.15:
-  `042b6d2d18c381592cc929523835a695d7b2955a606bf44df6b2a43727f0d287`
+- libc16 0.21:
+  `5d829957f41ba284aea9f65985d5dc7aa024971daff4a0ac063569a39f32ef52`
 - libkitchen16 0.02:
   `2ca356b7d2a23442b7851b10c09cfa577ee3888eaf5b4b899f10ee494162cb85`

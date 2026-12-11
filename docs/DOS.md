@@ -123,6 +123,39 @@ size on disk, `CR`s included.
   DOS's "Abort, Retry, Fail?". The call fails, and `$!` says why:
   "Permission denied (drive A: not ready)".
 
+## Output buffering
+
+Output is buffered, as Perl's is on Unix:
+
+- **`STDOUT` on the screen** is written a line at a time. A prompt
+  without a newline still appears before Perl reads from `STDIN`.
+- **`STDOUT` redirected to a file, and every file Perl opens for
+  writing,** is written 512 bytes at a time. Pending output is written
+  when the file is closed, at `exit`, at an uncaught `die`, at the end
+  of the script, at `seek`, and before `system`, `exec`, backticks or
+  a piped open runs a command.
+- **`STDERR` is not buffered.** After `open(STDERR, ">&STDOUT")`, the
+  idiom for capturing errors on DOS, an error message can appear before
+  output printed to `STDOUT` earlier. Set `$| = 1` on `STDOUT`, as
+  Perl's manual says for `open`, and the two stay in order.
+- **`$| = 1`** on a handle writes each `print` to DOS at once.
+- **Lost output.** Output still pending when Perl is stopped by Ctrl-C,
+  or by `Stack overflow`, is lost.
+- **Other programs.** Close a file before another program reads it.
+  Perl writes pending output before running a command, but DOS may not
+  show other programs a file's new length until it is closed. `-s FH`
+  on a file open for writing doesn't count output that is still
+  pending.
+- **A full disk.** A `print` returns false, with `$!` "No space left on
+  device". The `print` that fails may come after the one that didn't
+  fit, and the failure may only show at `close`, so check what `close`
+  returns. Until there is room again or that file is closed, `system`,
+  `exec`, backticks and piped opens fail with the same error and run
+  nothing, so that no command runs with output missing. So do
+  `open(FH, ">&OTHER")` and `"<&"`, and on that file `syswrite` and
+  `binmode`, which would otherwise put their output ahead of what is
+  pending or change how pending text is written.
+
 ## Globbing
 
 `<*.c>` and `<DIR\*.*>` are expanded by Perl itself, with DOS's wildcard
@@ -199,10 +232,9 @@ nonzero exit without one.
 
 - **Speed.** Arithmetic takes about twice as long as in the development
   build: every floating-point operation is a call into software
-  floating point. Output is written to DOS a piece at a time, since
-  libc16 doesn't buffer it, so a script that prints a lot is about half
-  again as slow ([gr-dos/libc16#34](https://github.com/gr-dos/libc16/issues/34)).
-  M3-REPORT.md, section 4, has the figures.
+  floating point. M3-REPORT.md, section 4, has the figures, and
+  M3-RUNTIME-AUDIT.md, section 11.7, those since buffered output
+  (#31).
 
 ## Development build
 
@@ -213,6 +245,8 @@ section 8). It differs from the above in these ways:
 - Recursion: about 150 levels of a simple sub, or 65 with `local()`.
 - About 20 files can be open at once.
 - A disk or printer error gives DOS's "Abort, Retry, Fail?" prompt.
+- Output to a file isn't written before a command runs, so a command
+  that reads the file may not see the last of it until it is closed.
 - Numbers are formatted by Open Watcom's `printf`. Ties round away from
   zero (`%.0f` of 2.5 gives 3), and the 20th significant digit can be
   wrong, so `print 1/3` ends differently from Perl 3 on Unix.

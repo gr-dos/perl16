@@ -1,0 +1,7 @@
+print failed once the disk was full: No space left on device
+close: failed: No space left on device
+size 160256
+system: -1 (No space left on device)
+close: failed: No space left on device
+run
+system: 0

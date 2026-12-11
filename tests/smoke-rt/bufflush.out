@@ -1,0 +1,23 @@
+with "~":
+syswrite: undef (Permission denied)
+close: ok
+SYSW.TMP: ~pending\r\n
+binmode: no (Permission denied)
+close: ok
+BINM.TMP: ~a\r\nb\r\n
+dup: failed (Permission denied)
+D: not open
+close: ok
+DUP.TMP: ~x\r\n
+with "":
+syswrite: 4
+close: ok
+SYSW.TMP: pending\r\nraw\r\n
+binmode: yes
+close: ok
+BINM.TMP: a\r\nb\n
+dup: ok
+D: open
+close: ok
+DUP.TMP: x\r\ny\r\n
+wfail: 3 writes failed

@@ -37,6 +37,8 @@ its reasons.
 | `0010-randbits.patch` | perl16 | `msdos/config.h` | `RANDBITS` 15: both runtimes' `rand()` gives 15 bits (#16) |
 | `0011-sprintf-snprintf.patch` | perl16 | `doarg.c` | `do_sprintf()` formats each conversion with `snprintf()`, cut to 1,023 bytes, rather than overrunning `buf` (#16) |
 | `0012-fpc-compare.patch` | perl16 | `cmd.c`, `consarg.c`, `doio.c`, `eval.c`, `perl.h`, `str.c` | truth, `<=>`, `>`, `>=` and division by zero with `msdos/p16fp.h`, right under `wcc -fpc` for `-0.0`, subnormals and NaNs (#16) |
+| `0013-bufout.patch` | perl16 | `doio.c`, `eval.c`, `msdos/msdos.c`, `msdos/popen.c`, `perly.c` | buffered output with libc16's `setvbuf` in the runtime build: `STDOUT` and every handle opened for writing but `STDERR`, and pending output written before a duplicated handle, `syswrite`, `binmode` and a child, none of which happens if that write fails (#31) |
+| `0014-popen-command.patch` | perl16 | `msdos/popen.c` | a write pipe keeps its own copy of the command, which it runs at the close; it ran nothing (#31) |
 
 ## What `PERL.EXE` is linked from
 
@@ -46,7 +48,7 @@ libraries and nothing else:
 
 | Library | License | Pinned by | Provenance |
 |---|---|---|---|
-| libc16 0.15, `LIBC16L.LIB` (large model) | MIT | `scripts/fetch-libc16`, by the release's SHA-256 | its `docs/LICENSE-PROVENANCE.md`: written clean-room from behavioural specs, with no Open Watcom runtime source read and none of its libraries disassembled, and a similarity audit against them (`docs/AUDIT.txt`) |
+| libc16 0.21, `LIBC16L.LIB` (large model) | MIT | `scripts/fetch-libc16`, by the release's SHA-256 | its `docs/LICENSE-PROVENANCE.md`: written clean-room from behavioural specs, with no Open Watcom runtime source read and none of its libraries disassembled, and a similarity audit against them (`docs/AUDIT.txt`) |
 | libkitchen16 0.02, `LIBK16L.LIB` (large model) | MIT | `scripts/fetch-libkitchen16`, likewise | its `docs/LICENSE-PROVENANCE.md`, on the same policy |
 
 The link checks this: `scripts/check-link` fails it if the map has a
@@ -55,8 +57,8 @@ library, and `scripts/check-provenance` fails it if a library module
 linked has no entry in its library's record (docs/M3-REPORT.md,
 section 3). Open Watcom's compiler, assembler and linker are used as
 build tools only. The development build (`make dev`), the M1 variants
-and the test tools `ERR2OUT.EXE`, `TAILTST.EXE`, `FREEMEM.EXE` and
-`TICKS.EXE` are linked with Open Watcom's runtime and are never
+and the test tools `ERR2OUT.EXE`, `TAILTST.EXE`, `WCOUNT.EXE`,
+`WFAIL.EXE`, `CATTST.EXE`, `FREEMEM.EXE` and `TICKS.EXE` are linked with Open Watcom's runtime and are never
 distributed.
 
 ## Generated files
@@ -83,9 +85,10 @@ the procedure for changing the pin.
 | `msdos/p16fp.c`, `p16fp.h` | numeric tests `wcc -fpc` gets wrong: a zero the compiler can't see, and `>` and `>=` false with a NaN; runtime build only (M3.4, #16) |
 | `msdos/harderr.c`, `harderr.h` | the INT 24h handler: fail the call, never prompt, and say why in `$!`; runtime build only (M3.4, #17) |
 | `msdos/ctype16.c`, `ctype16.h` | `<ctype.h>`'s classification as table macros, from libc16's spec; runtime build only (M3.4, #17) |
+| `msdos/bufout.c`, `bufout.h` | buffered output streams with libc16's `setvbuf`: line-buffered on a device, fully buffered otherwise; runtime build only (#31) |
 | `msdos/sswitch.c`, `msdos/brk16.asm` | running Perl on a stack segment of its own (SS != DS); M1 experiment, not in the default build |
 | `scripts/audit-include/*` | audit-only stand-ins for what libc16's and libkitchen16's headers lack, used by `scripts/audit-libc16` and never by the build; written from ISO C and POSIX (their `README`; docs/M3-RUNTIME-AUDIT.md, section 2) |
-| `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.15 and libkitchen16 0.02, each checked by its release's SHA-256 |
+| `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.21 and libkitchen16 0.02, each checked by its release's SHA-256 |
 | `scripts/check-link`, `scripts/check-provenance`, `tests/link/*` | the link checks of the runtime build, DESIGN.md's release gate, and check-link's own test (M3.4, #12) |
 | `scripts/release-check`, `tests/provenance/*` | the release gate, `make release-check`, and check-provenance's own test (M4, #28; docs/M4-RELEASE.md) |
 | `scripts/*`, `tests/*`, `Makefile` | build, audit and test tooling |
