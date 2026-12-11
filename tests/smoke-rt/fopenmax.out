@@ -5,5 +5,5 @@ open 4: ok
 open 5: ok
 open 6: Too many open files
 after closing 5, open 6: ok
-with STDERR duplicated, open 4: Too many open files
+with STDERR duplicated, open 4: ok
 STDERR closed, open 4: ok

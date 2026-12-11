@@ -111,11 +111,12 @@ DEV_OBJS    = $(DEV)/stk16.obj $(PERL_NAMES:%=$(DEV)/%.obj) \
 # the include path and the link. RT_NAMES are perl16's for this build
 # alone: environ and the exec family, which libc16 doesn't have, the
 # numeric tests -fpc gets wrong (p16fp.h), the INT 24h handler
-# (harderr.c), <ctype.h> as a table (ctype16.c), and buffered output
-# streams (bufout.c, #31); p16init.asm puts environ's set-up and the
+# (harderr.c), <ctype.h> as a table (ctype16.c), buffered output
+# streams (bufout.c, #31), and reopening STDOUT and STDERR (stdredir.c);
+# p16init.asm puts environ's set-up and the
 # handler's in libc16's init table.
 RT          := build/rt
-RT_NAMES    = environ exec16 p16fp harderr ctype16 bufout
+RT_NAMES    = environ exec16 p16fp harderr ctype16 bufout stdredir
 RT_CFLAGS   = -q -zq -zl -zld -x -ml -0 -fpc -zc -bt=dos -DMSDOS \
               -DCRIPPLED_CC -DP16_RT -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos \
               -I$(LIBKITCHEN16_DIR)/include -I$(LIBC16_DIR)/include
