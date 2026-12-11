@@ -60,8 +60,9 @@ A result is checked against the workload's expected last line; a run
 that fails, or takes more than TIMEOUT seconds, prints FAIL.
 
 Environment: DOSBOX, WORK (default build/bench), CYCLES (default 315),
-ALLOC=1 for the allocation workloads, LIBC=1 for print and ctype, TIMEOUT seconds of real time per
-run (default 600).
+ALLOC=1 for the allocation workloads, LIBC=1 for print and ctype, ONLY
+a comma-separated list of the workloads to run (of those chosen), TIMEOUT
+seconds of real time per run (default 600).
 
 =cut
 
@@ -119,6 +120,11 @@ my %LOAD = (
 my @order = qw(startup arith string regex hash subs read bigint);
 push @order, qw(hash1500 grow temps recurse) if $ENV{ALLOC};
 push @order, qw(print ctype) if $ENV{LIBC};
+if (defined $ENV{ONLY}) {
+    my %only = map { $_ => 1 } split /,/, $ENV{ONLY};
+    @order = grep { $only{$_} } @order;
+    die "ONLY names no workload\n" unless @order;
+}
 for my $l (@order) {
     next unless defined $LOAD{$l}[0];
     open my $f, '>', "$work/T/\U$l\E.PL";

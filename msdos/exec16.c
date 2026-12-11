@@ -8,8 +8,9 @@
  * the program can't be run, the call returns -1 with errno set by
  * libc16's spawn functions, and Perl goes on.
  *
- * libc16's output streams are unbuffered (its docs/spec/stdio.md), so
- * there is nothing to flush before the child runs.
+ * libc16's spawn functions write every stream's pending output before
+ * the child runs (its docs/spec/stdio.md, "Buffering"; #31), and run no
+ * child, returning -1 with errno from the write, if that fails.
  */
 
 #include <errno.h>

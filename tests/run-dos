@@ -27,7 +27,12 @@ is turned into LF. Comment lines at the top of the script can say:
 
   # status: N        the expected exit status (default 0)
   # command: ARGS    run PERL ARGS instead of PERL NAME.PL
+  # run: LINE        run LINE instead, such as a test tool that runs
+                     PERL itself
   # setup: LINE      a batch line run before PERL (any number of them)
+  # floppy: X        a blank 160 KB floppy disk as drive X, made for
+                     the case and mounted before the setup lines, so
+                     that a test can fill a disk
   # todo: REASON     a known failure: reported, but not counted as one
   # todo-BUILD: REASON
                      the same, only when BUILD (below) is BUILD, such
@@ -85,6 +90,8 @@ for my $dir (@dirs) {
             last unless /^#/;
             $case{status}  = $1 if /^#\s*status:\s*(\d+)/;
             $case{command} = "PERL $1" if /^#\s*command:\s*(.+?)\s*$/;
+            $case{command} = $1 if /^#\s*run:\s*(.+?)\s*$/;
+            $case{floppy}  = uc $1 if /^#\s*floppy:\s*([A-Za-z])\s*$/;
             $case{todo}    = $1 if /^#\s*todo:\s*(.+?)\s*$/;
             $case{todo}    = $2 if /^#\s*todo-(\w+):\s*(.+?)\s*$/
                 && defined $ENV{BUILD} && $1 eq $ENV{BUILD};
@@ -133,7 +140,13 @@ write_config($work);
 
 for my $c (@cases) {
     my ($n, $st) = @$c{qw(name status)};
-    my @bat = ('@echo off', @{ $c->{setup} }, "$c->{command} >$n.OUT");
+    my @bat = ('@echo off');
+    if (my $d = $c->{floppy}) {
+        my $img = "$work/FLOPPY$d.IMG";
+        write_floppy($img);
+        push @bat, qq{imgmount $d "$img" -t floppy >NUL};
+    }
+    push @bat, @{ $c->{setup} }, "$c->{command} >$n.OUT";
     push @bat, sprintf 'if errorlevel %d goto f', $st + 1 if $st < 255;
     push @bat, "if not errorlevel $st goto f";
     push @bat, "echo ok >$n.RC", 'goto d', ':f', "echo bad >$n.RC", ':d';
@@ -178,6 +191,22 @@ for my $c (@cases) {
         say "$n: FAIL: " . join('; ', @why) . " ($c->{file})";
         $fail++;
     }
+}
+
+# A blank, formatted 160 KB floppy disk image (FAT12, one side, 8
+# sectors a track): a boot sector, two one-sector FATs, a four-sector
+# root directory of 64 entries, and 313 one-sector clusters.
+sub write_floppy ($path) {
+    my $img = "\0" x (160 * 1024);
+    my $bpb = pack('C3 A8 v C v C v v C v v v V',
+        0xEB, 0x3C, 0x90, 'PERL16', 512, 1, 1, 2, 64, 320, 0xFE, 1, 8,
+        1, 0);
+    substr($img, 0, length $bpb) = $bpb;
+    substr($img, 510, 2) = "\x55\xAA";
+    substr($img, 512 * $_, 3) = "\xFE\xFF\xFF" for 1, 2;
+    open my $f, '>:raw', $path;
+    print $f $img;
+    close $f;
 }
 
 say "run-dos: $pass passed, $fail failed, $todo todo",

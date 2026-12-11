@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graham Ollis <plicease@cpan.org>
+Date: Fri, 11 Dec 2026 13:00:00 -0700
+Subject: [PATCH] A write pipe runs its command (#31)
+
+mypopen() kept the pointer to the command it was given, and do_open()
+frees that string as soon as the open returns. A write pipe
+(open(P, "|cmd")) runs its command when it is closed, by which time the
+pointer named freed memory: in both builds the shell was handed
+" <TEMPFILE" with the command gone, ran nothing, and close() returned
+true. Found while testing buffered output's flush before a child
+(tests/smoke-rt/bufout.pl). add() now keeps its own copy, freed with
+the entry.
+---
+--- a/msdos/popen.c
++++ b/msdos/popen.c
+@@ -63,8 +63,15 @@
+ 
+ 	if ((p = (struct todo *) malloc(sizeof(struct todo))) == NULL)
+ 		return -1;
++	/*
++	 * perl16: a copy, freed with p: Perl frees the command when the
++	 * open returns, and a write pipe runs it at the close
++	 */
++	if ((p->command = strdup(command)) == NULL) {
++		free(p);
++		return -1;
++	}
+ 	p->f = f;
+-	p->command = command;
+ 	p->name = name;
+ 	p->what = what;
+ 	p->next = todolist;
+@@ -150,6 +157,7 @@
+ 			name = p->name;
+ 			switch (p->what) {
+ 			case delete:
++				free((char *)p->command);	/* perl16 */
+ 				free(p);
+ 				if (fclose(f) == EOF) {
+ 					(void)unlink(name);
+@@ -162,6 +170,7 @@
+ 				return status;
+ 			case execute:
+ 				(void)sprintf(buff, "%s <%s", p->command, p->name);
++				free((char *)p->command);	/* perl16 */
+ 				free(p);
+ #ifdef P16_RT
+ 				/*

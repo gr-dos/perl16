@@ -17,8 +17,8 @@
 
 set -eu
 
-version=0.15
-sha256=042b6d2d18c381592cc929523835a695d7b2955a606bf44df6b2a43727f0d287
+version=0.21
+sha256=5d829957f41ba284aea9f65985d5dc7aa024971daff4a0ac063569a39f32ef52
 
 url=${LIBC16_URL:-https://github.com/gr-dos/libc16/releases/download/v$version/libc16-$version.zip}
 dir=${1:-build/libc16}

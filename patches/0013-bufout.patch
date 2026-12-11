@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graham Ollis <plicease@cpan.org>
+Date: Fri, 11 Dec 2026 12:00:00 -0700
+Subject: [PATCH] Buffered output with libc16's setvbuf (#31)
+
+libc16 0.16 added setvbuf() and setbuf() but starts every stream
+unbuffered, so each item Perl printed was still a DOS write. In the
+runtime build (P16_RT) msdos/bufout.c's p16_bufout() buffers a stream:
+line-buffered on a character device, fully buffered otherwise, from
+libc16's far heap. libc16 writes pending output at exit, fclose, fflush
+and fseek, before a stream reads from DOS (for line-buffered streams),
+and before system(), libc16_systeme() and spawn run a child
+(docs/M3-RUNTIME-AUDIT.md, section 11.7).
+
+- perly.c: STDOUT gets a buffer before anything is written.
+- doio.c: so does each handle do_open() opens for writing, but STDERR,
+  which stays unbuffered, and ">-", which is STDOUT. Duplicating a
+  handle ("<&", ">&") first writes what every stream has pending, so
+  the copy's output comes after it.
+- eval.c: syswrite() and binmode() write the stream's pending output
+  before they use its handle.
+- msdos/msdos.c: do_aspawn() and do_spawn() write pending output first
+  and fail with errno from the write, running nothing, if it fails;
+  otherwise a failed write would look like a program not found and
+  send the command to the shell.
+- msdos/popen.c: a write pipe's temporary file is closed before its
+  command runs, and the command doesn't run if that fails.
+
+The development build keeps Open Watcom's runtime, which buffers by
+itself, and is unchanged.
+---
+--- a/perly.c
++++ b/perly.c
+@@ -146,6 +146,10 @@
+     (void)fclose(stdprn);
+ #endif
+ #endif
++#ifdef P16_RT
++    /* perl16: libc16's streams start unbuffered; buffer STDOUT (#31) */
++    p16_bufout(stdout);
++#endif
+     if (do_undump) {
+ 	origfilename = savestr(argv[0]);
+ 	do_undump = 0;
+--- a/doio.c
++++ b/doio.c
+@@ -216,6 +216,11 @@
+ 		else
+ 		    fd = -1;
+ 	    }
++#ifdef P16_RT
++	    /* perl16: what the handle has pending goes before the copy's
++	     * output (#31) */
++	    (void)fflush((FILE *)0);
++#endif
+ 	    fp = fdopen(dup(fd),mode);
+ 	}
+ 	else {
+@@ -294,6 +299,11 @@
+ 	    stio->ofp = fp;
+ 	else
+ 	    stio->ofp = fdopen(fileno(fp),"w");
++#ifdef P16_RT
++	/* perl16: a buffer for the output, but STDERR's (#31) */
++	if (stio->type != '-' && stio != stab_io(stabent("STDERR",TRUE)))
++	    p16_bufout(stio->ofp);
++#endif
+     }
+     return TRUE;
+ }
+--- a/eval.c
++++ b/eval.c
+@@ -1093,6 +1093,11 @@
+ 		optype = (int)str_gnum(st[4]);
+ 	    else
+ 		optype = 0;
++#ifdef P16_RT
++	    /* perl16: the stream's pending output first (#31) */
++	    if (stio->ofp)
++		(void)fflush(stio->ofp);
++#endif
+ 	    anum = write(fileno(stab_io(stab)->ifp), tmps+optype, anum);
+ 	}
+ #ifdef SOCKET
+@@ -2372,6 +2377,11 @@
+ 	if (!stab || !(stio = stab_io(stab)) || !(fp = stio->ifp))
+ 	    goto say_undef;
+ #ifdef MSDOS
++#ifdef P16_RT
++	/* perl16: pending output was translated in the old mode (#31) */
++	if (stio->ofp)
++	    (void)fflush(stio->ofp);
++#endif
+ 	str_set(str, (setmode(fileno(fp), O_BINARY) != -1) ? Yes : No);
+ #else
+ 	str_set(str, Yes);
+--- a/msdos/msdos.c
++++ b/msdos/msdos.c
+@@ -204,6 +204,16 @@
+     char *tmps;
+     int status;
+ 
++#ifdef P16_RT
++    /*
++     * perl16: the child's output goes after Perl's, which libc16 writes
++     * before running it. If that write fails, libc16 runs no child, so
++     * fail here, with errno from the write, rather than as a program
++     * that can't be found and is then tried with the shell (#31).
++     */
++    if (fflush((FILE *)0) == EOF)
++	return -1;
++#endif
+     if (items) {
+ 	New(1101,argv, items+1, char*);
+ 	a = argv;
+@@ -307,6 +317,17 @@
+ 	shell = "\\command.com";
+ #endif
+ 
++#ifdef P16_RT
++    /*
++     * perl16: the child's output goes after Perl's, which libc16 writes
++     * before running it. If that write fails, libc16 runs no child, so
++     * fail here, with errno from the write, rather than as a program
++     * that can't be found and is then tried with the shell (#31).
++     */
++    if (fflush((FILE *)0) == EOF)
++	return -1;
++#endif
++
+     /* see if there are shell metacharacters in it */
+     if (strchr(cmd, '>') || strchr(cmd, '<') || strchr(cmd, '|'))
+ 	  doshell:
+--- a/msdos/popen.c
++++ b/msdos/popen.c
+@@ -163,13 +163,26 @@
+ 			case execute:
+ 				(void)sprintf(buff, "%s <%s", p->command, p->name);
+ 				free(p);
++#ifdef P16_RT
++				/*
++				 * perl16: the command reads the file whole
++				 * and closed, and doesn't run if it couldn't
++				 * be written (#31)
++				 */
++				if (fclose(f) == EOF || system(buff)) {
++					(void)unlink(name);
++					status = EOF;
++				} else
++#else
+ 				if (system(buff)) {
+ 					(void)unlink(name);
+ 					status = EOF;
+ 				} else if (fclose(f) == EOF) {
+ 					(void)unlink(name);
+ 					status = EOF;
+-				} else if (unlink(name) < 0)
++				} else
++#endif
++				if (unlink(name) < 0)
+ 					status = EOF;
+ 				else
+ 					status = 0;
