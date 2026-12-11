@@ -40,6 +40,7 @@ its reasons.
 | `0013-bufout.patch` | perl16 | `doio.c`, `eval.c`, `msdos/msdos.c`, `msdos/popen.c`, `perly.c` | buffered output with libc16's `setvbuf` in the runtime build: `STDOUT` and every handle opened for writing but `STDERR`, and pending output written before a duplicated handle, `syswrite`, `binmode` and a child, none of which happens if that write fails (#31) |
 | `0014-popen-command.patch` | perl16 | `msdos/popen.c` | a write pipe keeps its own copy of the command, which it runs at the close; it ran nothing (#31) |
 | `0015-std-streams.patch` | perl16 | `doio.c` | `STDOUT` and `STDERR` keep libc16's `stdout` and `stderr` when reopened or closed, so `warn`, `die` and `>-` still reach them; runtime build only |
+| `0016-intstr.patch` | perl16 | `str.c` | a whole number with \|x\| < 2^31 to text without `sprintf("%.20g")`, exactly as it gives it; runtime build only (#34) |
 
 ## What `PERL.EXE` is linked from
 
@@ -83,7 +84,7 @@ the procedure for changing the pin.
 | `msdos/stk16.asm` | the stack check: a guard margin, and overflow reported on standard error with status 255; in the default build since M2 (docs/M2-REPORT.md, section 4); on `_end` in the runtime build (M3.4) |
 | `msdos/p16rt.h` | force-included in every module: the library prototypes in the runtime build, and `P16_CB`, the callback convention (M3.4) |
 | `msdos/environ.c`, `environ.h`, `msdos/exec16.c`, `msdos/p16init.asm` | `environ` and the `exec` family, which libc16 doesn't have; runtime build only (M3.4) |
-| `msdos/p16fp.c`, `p16fp.h` | numeric tests `wcc -fpc` gets wrong: a zero the compiler can't see, and `>` and `>=` false with a NaN; runtime build only (M3.4, #16) |
+| `msdos/p16fp.c`, `p16fp.h` | numeric tests `wcc -fpc` gets wrong: a zero the compiler can't see, and `>` and `>=` false with a NaN (M3.4, #16); a whole number to text without floating-point formatting (#34); runtime build only |
 | `msdos/harderr.c`, `harderr.h` | the INT 24h handler: fail the call, never prompt, and say why in `$!`; runtime build only (M3.4, #17) |
 | `msdos/ctype16.c`, `ctype16.h` | `<ctype.h>`'s classification as table macros, from libc16's spec; runtime build only (M3.4, #17) |
 | `msdos/bufout.c`, `bufout.h` | buffered output streams with libc16's `setvbuf`: line-buffered on a device, fully buffered otherwise; runtime build only (#31) |

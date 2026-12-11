@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graham Ollis <plicease@cpan.org>
+Date: Fri, 11 Dec 2026 16:00:00 -0700
+Subject: [PATCH] A whole number to text without floating-point formatting (#34)
+
+str_2ptr() turns every number into text with sprintf("%.20g"), which
+in the runtime build (P16_RT) is libkitchen16's %g in software
+floating point: most of the time Perl takes to print a loop counter or
+use one as a hash key. msdos/p16fp.c's p16_intstr() writes the digits
+of a whole number with |x| < 2^31 itself, exactly as "%.20g" gives
+them, and str_2ptr() falls back to sprintf() for anything else
+(fractions, larger numbers, -0.0, infinities, NaNs).
+
+The development build keeps Open Watcom's sprintf() and is unchanged.
+---
+--- a/str.c
++++ b/str.c
+@@ -192,6 +192,10 @@
+ 	    (void)strcpy(s,"0");
+ 	else
+ #endif /*apollo*/
++#ifdef P16_RT
++	/* perl16: a whole number without floating-point formatting */
++	if (!p16_intstr(s, str->str_u.str_nval))
++#endif
+ 	(void)sprintf(s,"%.20g",str->str_u.str_nval);
+ #endif /*scs*/
+ 	errno = olderrno;

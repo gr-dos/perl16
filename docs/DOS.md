@@ -232,7 +232,8 @@ nonzero exit without one.
 
 - **Speed.** Arithmetic takes about twice as long as in the development
   build: every floating-point operation is a call into software
-  floating point. M3-REPORT.md, section 4, has the figures, and
+  floating point. Turning a whole number into text doesn't use it, so
+  printing numbers is as fast as there (#34). M3-REPORT.md, section 4, has the figures, and
   M3-RUNTIME-AUDIT.md, section 11.7, those since buffered output
   (#31).
 
