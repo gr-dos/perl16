@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y dosbox-x bison patch
 
       # No binary is published before M4's release candidate, so none is
-      # uploaded.
+      # uploaded; the release workflow (#40) will publish make dist's zips.
       - name: Build
         run: make
 
@@ -54,6 +54,12 @@ jobs:
       # isn't in the pinned release fails the job.
       - name: Release gate
         run: make release-check
+
+      # The release's two zips (docs/M4-RELEASE.md, section 5): the binary
+      # package installed and run under DOSBox-X, and PERL.EXE built again
+      # from the source zip alone, offline, the same bytes.
+      - name: Package
+        run: make test-dist
 
   # The development build (M2): Open Watcom's runtime, the reference the
   # runtime build is compared with. Never published (docs/DESIGN.md,
