@@ -1506,6 +1506,52 @@ values:
   of 2 to 2^39 and of 10 to 10^17, each ±1, and -3000 to 3000;
 - fractions, `-0`, infinities and a NaN.
 
+**DGROUP and the stack (#5).** The stack is sized by hand (`RT_STACK`,
+53 KB), and DGROUP had 176 bytes left beside it, 48 more than
+`check-dgroup`'s minimum. That was not a wall, since static data that
+grew would cost the stack about 4 levels of recursion per KB, but it
+was close to the line. Much of the static data is Perl's own large
+arrays: `buf` (1 KB), `opname`, `opargs`, `stab_index`, `fold`,
+`regcomp.c`'s `regdummy` and `tokenbuf`, together about 4 KB.
+
+The large model reaches all data through far pointers, so `wcc
+-zt=N`, which puts every object larger than N bytes in a far segment
+of its own, moves them out of DGROUP without changing any code.
+perl16's assembly refers only to small variables and linker symbols,
+which stay. libc16's and libkitchen16's own data are compiled into
+their libraries and don't move.
+
+| `-zt` | DGROUP static data | free | `PERL.EXE` |
+|---|---|---|---|
+| none | 11,088 | 176 | 267,138 |
+| 256 | 7,440 | 3,824 | 269,012 |
+| 64 | 6,160 | 5,104 | 271,340 |
+
+All three take the same emulated time on every workload of
+`scripts/bench LIBC=1`, to the tenth of a second. The runtime build
+now uses `-zt=256` (`RT_ZT` in the Makefile): 3.6 KB of DGROUP for
+1.9 KB of code. The stack stays at 53 KB, so the room is headroom for
+static data. A larger stack would cost a child program as much memory
+again. The recursion limit is 206 / 103 / 158 against 208 / 104 / 159
+before (`scripts/stack-probe`, simple / `local` / string), still
+reported at the next level. All tests pass as before.
+
+That settles #5 for this build:
+- M1's recommendations (docs/M1-REPORT.md, section 6) are all in:
+  overflow is reported by `stk16.asm`, `-DCRIPPLED_CC` makes the
+  frames small, and the stack takes what DGROUP allows.
+- SS≠DS, the one option M1 left for M3, would now need libc16.
+  libc16's startup sets `SS` to DGROUP in every model, and its
+  contract (`docs/spec/startup.md`) requires the same of a program
+  with its own entry point. So a separate stack segment would be a
+  libc16 change, with every member that touches the stack, the heap,
+  a child or an interrupt checked for `SS` = DGROUP.
+- The stack isn't the limit for anything that runs: none of the 19
+  `t/` failures is a stack overflow, and the depths are six to nine
+  times M1's development build's.
+
+Keep SS=DS, then, unless a real program needs more depth than this.
+
 ## 12. Issue breakdown
 
 These issues were opened from this audit. Each one's scope is the row
