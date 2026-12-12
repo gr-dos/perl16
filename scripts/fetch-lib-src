@@ -1,0 +1,50 @@
+#!/bin/sh
+#
+# Fetch the source archives of the pinned libc16 and libkitchen16
+# releases, libc16-VERSION-src.tar.gz and libkitchen16-VERSION-src.tar.gz,
+# into DIR, checking each against the SHA-256 below (the .sha256 asset
+# each release publishes). They go into the release's source zip (make
+# dist): the source of the library modules linked into PERL.EXE, which
+# the GPL asks a release to carry (docs/M4-RELEASE.md, section 4). The
+# build doesn't use them; it links the release zips scripts/fetch-libc16
+# and scripts/fetch-libkitchen16 fetch.
+#
+# The versions are those scripts' pins. Re-pinning a library changes its
+# version and sha256 there and its source archive's SHA-256 here, which
+# this script checks: a version here that isn't the pinned one fails.
+#
+# usage: scripts/fetch-lib-src [DIR]     (default: build/lib-src)
+#
+# LIBC16_SRC_URL and LIBKITCHEN16_SRC_URL, if set, are fetched instead of
+# the release assets; they must have the same SHA-256.
+
+set -eu
+
+libc16_version=0.22
+libc16_sha256=5384322eaf4096f7f964ff3149e4a89111b8e0fb2d541fa46e4117b07e2dbd6d
+libkitchen16_version=0.03
+libkitchen16_sha256=a9c7c427e97f78dc3075f0b7764021226ca2002b696e9e394d9d1f1ec2f49072
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir=${1:-build/lib-src}
+mkdir -p "$dir"
+
+fetch() {    # LIB VERSION SHA256 URL
+  pinned=$(sed -n 's/^version=//p' "$root/scripts/fetch-$1")
+  if [ "$pinned" != "$2" ]; then
+    echo "fetch-lib-src: scripts/fetch-$1 pins $1 $pinned, but this script has $2's source archive" >&2
+    exit 1
+  fi
+  file="$dir/$1-$2-src.tar.gz"
+  if ! echo "$3  $file" | sha256sum -c --status >/dev/null 2>&1; then
+    rm -f "$file"
+    curl -fsSL -o "$file.tmp" "$4"
+    echo "$3  $file.tmp" | sha256sum -c --quiet
+    mv "$file.tmp" "$file"
+  fi
+}
+
+fetch libc16 "$libc16_version" "$libc16_sha256" \
+  "${LIBC16_SRC_URL:-https://github.com/gr-dos/libc16/releases/download/v$libc16_version/libc16-$libc16_version-src.tar.gz}"
+fetch libkitchen16 "$libkitchen16_version" "$libkitchen16_sha256" \
+  "${LIBKITCHEN16_SRC_URL:-https://github.com/gr-dos/libkitchen16/releases/download/v$libkitchen16_version/libkitchen16-$libkitchen16_version-src.tar.gz}"

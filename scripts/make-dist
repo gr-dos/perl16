@@ -1,0 +1,183 @@
+#!/usr/bin/env perl
+
+use 5.036;
+use warnings;
+use autodie qw(open close mkdir chdir);
+use Cwd qw(getcwd);
+use File::Basename qw(basename dirname);
+use File::Copy qw(copy);
+use File::Find qw(find);
+use File::Path qw(make_path remove_tree);
+
+=head1 NAME
+
+make-dist - build a release's binary package and source zip
+
+=head1 SYNOPSIS
+
+  scripts/make-dist OUTDIR VERSION PERL.EXE UPSTREAM LIBC16_DIR LIBKITCHEN16_DIR
+
+=head1 DESCRIPTION
+
+Writes two zips to OUTDIR, each with a F<.sha256> beside it in the
+format C<sha256sum> writes (docs/M4-RELEASE.md, section 5):
+
+=over
+
+=item F<perl16-VERSION-dos.zip>
+
+The binary package, to install on DOS. One directory, F<PERL16>, with
+F<PERL.EXE>; F<LIB>, Perl 3.044's F<lib> from UPSTREAM in upper-case 8.3
+names, without F<syslog.pl> and F<nsyslog.pl> (they need sockets) and
+with F<importenv.pl> as F<IMPORTEN.PL>; F<README.TXT> (F<dist/README.TXT>
+with its version filled in); F<DOS.TXT> (F<docs/DOS.md>); F<COPYING>;
+F<PERL.TXT> (Perl's F<README>, with its notices); and F<LIBC16.TXT> and
+F<LIBK16.TXT>, the libraries' F<LICENSE>. The text files have CR LF line
+ends; F<PERL.EXE> and the F<LIB> files are copied unchanged.
+
+=item F<perl16-VERSION-src.zip>
+
+All of the source of that PERL.EXE, in one directory,
+F<perl16-VERSION>: this repository's tracked files at C<HEAD>, and, where
+C<make> looks for them, what the fetch scripts would download: Perl
+3.044 (UPSTREAM, with the stamp F<scripts/fetch-upstream> checks), the
+pinned libc16 and libkitchen16 release zips (F<build/libc16.zip>,
+F<build/libkitchen16.zip>), and their source archives
+(F<build/lib-src>, from F<scripts/fetch-lib-src>). C<make> in that
+directory builds the same PERL.EXE with no network; only Open Watcom is
+fetched, unless it is already in F<build/tools> (README.md, "Building
+from the source zip").
+
+=back
+
+The zips are the same bytes every time from the same commit: their
+entries are sorted, without directory entries, and every file has the
+commit's time, in UTC, and mode 644 or 755.
+
+VERSION must be what the F<VERSION> file says. The working tree must
+have no changes to tracked files, so that the source zip is the source of
+what was built; with C<P16_DIST_DIRTY=1>, for testing, the source zip
+holds the working tree's tracked files instead (C<git stash create>).
+
+=cut
+
+die "usage: $0 OUTDIR VERSION PERL.EXE UPSTREAM LIBC16_DIR LIBKITCHEN16_DIR\n"
+    unless @ARGV == 6;
+my ($out, $version, $perl, $upstream, $libc16, $libk16) = @ARGV;
+my $root = getcwd();
+
+sub slurp ($f) {
+    open my $h, '<:raw', $f;
+    local $/;
+    my $s = <$h>;
+    close $h;
+    return $s;
+}
+
+sub spew ($f, $s) {
+    make_path(dirname($f));
+    open my $h, '>:raw', $f;
+    print $h $s;
+    close $h;
+}
+
+sub crlf ($s) { return $s =~ s/\r?\n/\r\n/gr }
+
+sub run (@cmd) {
+    system(@cmd) == 0 or die "$0: @cmd: failed\n";
+}
+
+sub capture (@cmd) {
+    open my $h, '-|', @cmd;
+    local $/;
+    my $s = <$h> // '';
+    close $h;
+    return $s =~ s/\s+\z//r;
+}
+
+my $file_version = slurp('VERSION') =~ s/\s+\z//r;
+die "$0: VERSION says $file_version, not $version\n" unless $file_version eq $version;
+for ($perl, "$upstream/.git-tree", "$upstream/README", "$libc16/LICENSE",
+     "$libk16/LICENSE", 'build/libc16.zip', 'build/libkitchen16.zip') {
+    -f $_ or die "$0: $_ not found\n";
+}
+my @lib_src = sort glob 'build/lib-src/*-src.tar.gz';
+die "$0: build/lib-src has no source archives (scripts/fetch-lib-src)\n"
+    unless @lib_src == 2;
+
+my $tree = 'HEAD';
+my $dirty = capture(qw(git status --porcelain --untracked-files=no));
+if ($dirty ne '') {
+    die "$0: the working tree has changes; commit them first\n$dirty\n"
+        unless $ENV{P16_DIST_DIRTY};
+    $tree = capture(qw(git stash create)) || 'HEAD';
+    warn "$0: P16_DIST_DIRTY: the source zip holds the working tree, not HEAD\n";
+}
+my $epoch = capture(qw(git log -1 --format=%ct HEAD));
+
+my $stage = "$out/stage";
+remove_tree($stage);
+make_path($stage);
+
+# Every file the commit's time and a plain mode, then zip them in sorted
+# order, without directory entries or Unix extra fields.
+sub zip_dir ($dir, $top, $zip) {
+    my @files;
+    find({ no_chdir => 1, wanted => sub {
+        return unless -f $_ && !-l $_;
+        utime($epoch, $epoch, $_);
+        chmod((-x $_ ? 0755 : 0644), $_);
+        push @files, substr($_, length($dir) + 1);
+    } }, "$dir/$top");
+    @files = sort @files;
+    unlink $zip;
+    my $abs = $zip =~ m{^/} ? $zip : "$root/$zip";
+    open my $z, '|-', 'env', 'TZ=UTC', 'sh', '-c', 'cd "$1" && zip -X -D -q -@ "$2"',
+        'zip', $dir, "$abs.tmp";
+    print $z "$_\n" for @files;
+    close $z;
+    rename "$abs.tmp", $abs or die "$0: rename $abs: $!\n";
+    my $name = basename($zip);
+    my $sum = capture('sha256sum', $zip) =~ s/\s.*//r;
+    spew("$zip.sha256", "$sum  $name\n");
+    say "$zip: ", scalar(@files), " files";
+}
+
+# The binary package.
+my $p = "$stage/dos/PERL16";
+make_path("$p/LIB");
+copy($perl, "$p/PERL.EXE") or die "$0: copy $perl: $!\n";
+my %skip = map { $_ => 1 } qw(syslog.pl nsyslog.pl);
+my %seen;
+for my $f (sort glob "$upstream/lib/*") {
+    my $name = basename($f);
+    next if $skip{$name};
+    my ($base, $ext) = $name =~ /^([^.]+)(\.[^.]*)?$/
+        or die "$0: $name: not a DOS name\n";
+    my $dos = uc(substr($base, 0, 8) . substr($ext // '', 0, 4));
+    die "$0: $name and $seen{$dos} are both $dos\n" if $seen{$dos};
+    $seen{$dos} = $name;
+    copy($f, "$p/LIB/$dos") or die "$0: copy $f: $!\n";
+}
+spew("$p/README.TXT", crlf(slurp('dist/README.TXT') =~ s/\@VERSION\@/$version/gr));
+spew("$p/DOS.TXT", crlf(slurp('docs/DOS.md')));
+spew("$p/COPYING", crlf(slurp('COPYING')));
+spew("$p/PERL.TXT", crlf(slurp("$upstream/README")));
+spew("$p/LIBC16.TXT", crlf(slurp("$libc16/LICENSE")));
+spew("$p/LIBK16.TXT", crlf(slurp("$libk16/LICENSE")));
+zip_dir("$stage/dos", 'PERL16', "$out/perl16-$version-dos.zip");
+
+# The source zip.
+my $top = "perl16-$version";
+my $s = "$stage/src/$top";
+make_path($s);
+run('sh', '-c', 'git archive --format=tar "$1" | tar -x -C "$2"', 'sh', $tree, $s);
+make_path("$s/build/upstream", "$s/build/lib-src");
+run('cp', '-R', $upstream, "$s/build/upstream/");
+copy($_, "$s/build/" . basename($_)) or die "$0: copy $_: $!\n"
+    for 'build/libc16.zip', 'build/libkitchen16.zip';
+copy($_, "$s/build/lib-src/" . basename($_)) or die "$0: copy $_: $!\n"
+    for @lib_src;
+zip_dir("$stage/src", $top, "$out/perl16-$version-src.zip");
+
+remove_tree($stage);

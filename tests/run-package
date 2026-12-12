@@ -1,0 +1,136 @@
+#!/usr/bin/env perl
+
+use 5.036;
+use warnings;
+use autodie qw(open close);
+use File::Path qw(make_path remove_tree);
+use File::Spec;
+use FindBin;
+use lib $FindBin::Bin;
+use DosRun qw(write_config run_batch dos_files slurp);
+
+=head1 NAME
+
+run-package - install the binary package under DOSBox-X and run it
+
+=head1 SYNOPSIS
+
+  tests/run-package perl16-VERSION-dos.zip VERSION
+
+=head1 DESCRIPTION
+
+Checks the binary package F<scripts/make-dist> makes (docs/M4-RELEASE.md,
+section 5). First, on the host: that it holds exactly the files it
+should, in F<PERL16>, under 8.3 names; that its text files have CR LF
+line ends; and that F<README.TXT> names VERSION. Then it unzips the
+package into C:\ of a DOSBox-X session (emulated 8086) and runs
+F<C:\PERL16\PERL.EXE> from another directory, through PATH: C<-v> shows
+VERSION; C<require> finds F<LIB> files, F<importenv.pl> as F<IMPORTEN.PL>
+among them; and C<perl -d> runs the debugger, F<LIB\PERLDB.PL>, with its
+commands from a file.
+
+Each case's standard output is compared with a pattern, CRLF turned into
+LF. Exits 0 if every check passes.
+
+Environment: DOSBOX, DOSBOX_TIMEOUT (seconds, default 300), WORK
+(default build/run-package), KEEP=1 to keep it.
+
+=cut
+
+my ($zip, $version) = @ARGV;
+die "usage: $0 perl16-VERSION-dos.zip VERSION\n" unless defined $version;
+-f $zip or die "$zip not found\n";
+my $timeout = $ENV{DOSBOX_TIMEOUT} // 300;
+my $work = File::Spec->rel2abs($ENV{WORK} // 'build/run-package');
+remove_tree($work);
+make_path("$work/OUT", "$work/WORK");
+
+my ($pass, $fail) = (0, 0);
+sub check ($name, $ok, @why) {
+    if ($ok) { $pass++; return }
+    say "$name: FAIL";
+    say "  $_" for @why;
+    $fail++;
+}
+
+# The files, as zip lists them.
+my @names = sort grep { length } split /\n/, `unzip -Z1 "$zip"`;
+die "unzip -Z1 $zip failed\n" if $?;
+my @lib = map { "PERL16/LIB/$_" } qw(ABBREV.PL BIGFLOAT.PL BIGINT.PL
+    BIGRAT.PL CACHEOUT.PL COMPLETE.PL CTIME.PL DUMPVAR.PL FLUSH.PL
+    GETOPT.PL GETOPTS.PL IMPORTEN.PL LOOK.PL PERLDB.PL PWD.PL STAT.PL
+    TERMCAP.PL VALIDATE.PL);
+my @text = map { "PERL16/$_" } qw(COPYING DOS.TXT LIBC16.TXT LIBK16.TXT
+    PERL.TXT README.TXT);
+my @want = sort('PERL16/PERL.EXE', @lib, @text);
+check('files', "@names" eq "@want",
+    'got:  ' . join(' ', @names), 'want: ' . join(' ', @want));
+
+system('unzip', '-q', $zip, '-d', $work) == 0 or die "unzip $zip failed\n";
+for my $t (@text) {
+    my $s = slurp("$work/$t");
+    check("crlf $t", length $s && $s !~ /(?<!\r)\n/, "a line without CR LF");
+}
+check('readme', slurp("$work/PERL16/README.TXT") =~ /^perl16 \Q$version\E:/,
+    "README.TXT doesn't start with perl16 $version");
+
+sub put ($path, $text) {
+    open my $fh, '>:raw', $path;
+    print $fh $text =~ s/\n/\r\n/gr;
+    close $fh;
+}
+
+put("$work/WORK/LIB.PL", <<'END');
+require 'importenv.pl';
+print "importenv: $P16PKG\n";
+require 'ctime.pl';
+print "ctime: ", (defined &ctime ? "yes" : "no"), "\n";
+require 'abbrev.pl';
+&abbrev(*a, 'list', 'load');
+print "abbrev: ", join(" ", sort keys %a), "\n";
+print "inc: $INC{'importenv.pl'}\n";
+END
+put("$work/WORK/DBG.PL", <<'END');
+$x = 20;
+$y = $x + 1;
+print "y=$y\n";
+END
+put("$work/WORK/DBGCMD.TXT", "n\np \$x * 2\nc\nq\n");
+
+my $v = quotemeta $version;
+# name, command (run in C:\WORK, PATH=C:\PERL16), expected output
+my @cases = (
+    [ 'version', 'perl -v',
+      qr/\nThis is perl, version 3\.0\nperl16 $v, for 16-bit DOS\n\n.*Patch level: 44\n.*/s ],
+    [ 'lib', 'perl LIB.PL',
+      qr/importenv: here\nctime: yes\nabbrev: li lis list lo loa load\ninc: C:\\PERL16\\LIB\\importenv\.pl\n/ ],
+    [ 'debug', 'perl -d DBG.PL <DBGCMD.TXT',
+      qr/.*Loading DB routines from perldb\.pl.*DBG\.PL:1\).*DB<1> .*DBG\.PL:2\).*\n.*40\n.*y=21\n.*/s ],
+);
+
+my @bat = ('@echo off', 'set PATH=C:\PERL16;Z:\\', 'set P16PKG=here', 'cd \WORK');
+for my $c (@cases) {
+    my ($name, $command) = @$c;
+    my $n = uc $name;
+    push @bat, "$command >C:\\OUT\\$n.TXT";
+}
+push @bat, 'echo done >C:\OUT\DONE.TXT';
+write_config($work);
+my $timedout = run_batch($work, \@bat, $timeout, "$work/DOSBOX.LOG");
+
+my %out = dos_files("$work/OUT");
+check('session', defined $out{'DONE.TXT'},
+    $timedout ? 'session timed out' : 'did not finish');
+for my $c (@cases) {
+    my ($name, $command, $expect) = @$c;
+    my $f = $out{uc($name) . '.TXT'};
+    my $got = defined $f ? slurp($f) =~ s/\r\n/\n/gr : '';
+    check($name, $got =~ /\A$expect\z/, "command: $command",
+        map { "got: $_" } split /\n/, $got);
+}
+
+my $total = $pass + $fail;
+say "run-package: $pass of $total checks passed", $fail ? ", $fail failures" : '';
+say "run-package: work directory $work" if $fail || $ENV{KEEP};
+remove_tree($work) unless $fail || $ENV{KEEP};
+exit($fail ? 1 : 0);

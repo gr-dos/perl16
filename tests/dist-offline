@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# Build PERL.EXE from the source zip alone, with no network, and check
+# that it is the same bytes as PERL.EXE (docs/M4-RELEASE.md, section 5).
+#
+# usage: tests/dist-offline perl16-VERSION-src.zip PERL.EXE
+#
+# Unzips the source zip into WORK (default build/dist-offline) and runs
+# make there with every download URL pointed at a file that doesn't
+# exist, so any fetch fails the build: Perl 3.044, libc16 and
+# libkitchen16, and their source archives, must all come from the zip.
+# Open Watcom, which the zip doesn't carry, is this tree's build/tools,
+# linked in, as a builder would put a snapshot there. KEEP=1 keeps WORK.
+
+set -eu
+
+[ $# -eq 2 ] || { echo "usage: $0 perl16-VERSION-src.zip PERL.EXE" >&2; exit 2; }
+zip=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+perl_arg=$2
+perl=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+root=$(pwd)
+work=${WORK:-build/dist-offline}
+case $work in /*) ;; *) work=$root/$work ;; esac
+
+rm -rf "$work"
+mkdir -p "$work"
+unzip -q -DD "$zip" -d "$work"     # files get the current time
+set -- "$work"/perl16-*
+[ $# -eq 1 ] && [ -d "$1" ] || { echo "dist-offline: no perl16-VERSION directory in $zip" >&2; exit 1; }
+tree=$1
+ln -s "$root/build/tools" "$tree/build/tools"
+
+nowhere=file:///nonexistent/dist-offline
+cd "$tree"
+PERL_GIT=/nonexistent/dist-offline \
+LIBC16_URL=$nowhere LIBKITCHEN16_URL=$nowhere \
+LIBC16_SRC_URL=$nowhere LIBKITCHEN16_SRC_URL=$nowhere \
+  sh -c 'sh scripts/fetch-lib-src && make -s all' >"$work/make.log" 2>&1 || {
+  tail -20 "$work/make.log"
+  echo "dist-offline: the build from the source zip failed ($work/make.log)" >&2
+  exit 1
+}
+cd "$root"
+
+if cmp -s "$tree/build/rt/PERL.EXE" "$perl"; then
+  echo "dist-offline: PERL.EXE built from the source zip, offline, is the same as $perl_arg"
+  [ -n "${KEEP:-}" ] || rm -rf "$work"
+else
+  echo "dist-offline: PERL.EXE built from the source zip differs from $perl_arg ($work)" >&2
+  exit 1
+fi

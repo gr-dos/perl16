@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Graham Ollis <plicease@cpan.org>
+Date: Fri, 11 Dec 2026 22:00:00 -0700
+Subject: [PATCH] perl -v names perl16's version (#40)
+
+perl -v prints perl16's own version after Perl's "This is perl,
+version 3.0", so a DOS user can tell which perl16 release they have.
+The Makefile passes it, from the VERSION file, as -DP16_VERSION=0.01
+to both builds; without it, the banner is Perl's own.
+---
+--- a/perly.c
++++ b/perly.c
+@@ -1152,7 +1152,15 @@
+ 	s++;
+ 	return s;
+     case 'v':
++#ifdef P16_VERSION
++#define P16_STR2(x) #x
++#define P16_STR(x) P16_STR2(x)
++	/* perl16: its own version (VERSION), and what it is for */
++	fputs("\nThis is perl, version 3.0\n",stdout);
++	fputs("perl16 " P16_STR(P16_VERSION) ", for 16-bit DOS\n\n",stdout);
++#else
+ 	fputs("\nThis is perl, version 3.0\n\n",stdout);
++#endif
+ 	fputs(rcsid,stdout);
+ 	fputs("\nCopyright (c) 1989, 1990, Larry Wall\n",stdout);
+ #ifdef MSDOS
