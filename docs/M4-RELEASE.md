@@ -61,7 +61,7 @@ then it failed, as it should, only on check 3.
 | Rows for libc16's `systeme` and `envblock` | done: row 44 (gr-dos/libc16#65), in libc16 0.22 | libc16 |
 | Human review of each linked libc16 module, recorded in libc16's provenance file | done: all 28 rows approved (gr-dos/libc16#64, #66, #67), in libc16 0.22 | **human reviewer**, in libc16 |
 | The same for libkitchen16 | done: all 5 rows approved (gr-dos/libkitchen16#10, #11), in libkitchen16 0.03 | **human reviewer**, in libkitchen16 |
-| MIT notices, third-party attribution, compatibility with Perl 3.044 | analysed in section 4. Decided: perl16 is GPL-1.0-or-later, and each release carries all its source as a zip. The package must carry the notices and source of section 5 | **human review** of section 4's analysis |
+| MIT notices, third-party attribution, compatibility with Perl 3.044 | analysed in section 4. Decided: perl16 is GPL-1.0-or-later, and each release carries all its source as a zip. The package must carry the notices and source of section 5 | done: section 4 reviewed and approved by Graham Ollis, 2026-12-11 |
 | The release gate: a row and a recorded review for every linked member, failing, not warning | done: `check-provenance --release`, `make release-check` | perl16 (this branch) |
 | `check-link` kept, and the checker exercised with passing and failing fixtures | done: `tests/link/run`, `tests/provenance/run` | perl16 (this branch) |
 | Rerun against the exact pinned archives; a new pin's SHA-256 recorded and verified | done for libc16 0.22 and libkitchen16 0.03 (check 1); to be rerun after each re-pin (section 6) | perl16, at each re-pin |
@@ -137,7 +137,7 @@ change with it.
 
 **Decisions:**
 1. perl16's own license: **GPL-1.0-or-later**, as Perl's (decided
-   2026-12-12; README.md, `COPYING`). It covers the patches, `msdos/`,
+   2026-12-11; README.md, `COPYING`). It covers the patches, `msdos/`,
    the build, scripts and tests.
 2. How the source is provided: **in the release** (GPL v1 3a). Each
    release carries all of its source as one zip (section 5): Perl's,
@@ -146,7 +146,13 @@ change with it.
    anyone who downloads both, and GPL v2's "equivalent access" from
    the same place covers it explicitly. To meet v1's wording alone, put
    the source zip inside the binary package too.
-3. Whether the analysis above is right: **still for a human**.
+3. Whether the analysis above is right: **reviewed** (below).
+
+Reviewed: approved by Graham Ollis, 2026-12-11. The review checked
+each claim above against the text it cites: Perl's `README` and
+`COPYING` (GPL v1), the libraries' `LICENSE` and
+`LICENSE-PROVENANCE.md`, M0-AUDIT.md section 3 for the parser, and
+`make release-check` for the absence of Open Watcom text.
 
 ## 5. The package (to do in M4)
 
