@@ -97,4 +97,6 @@ the procedure for changing the pin.
 | `scripts/*`, `tests/*`, `Makefile` | build, audit and test tooling |
 | `upstream/*.sha256` | hashes of the upstream source, reference material and generated parser |
 
-Their license is still to be chosen (docs/M0-AUDIT.md, section 3).
+They are under the GNU General Public License, version 1 or (at your
+option) any later version, like Perl 3.044 (README.md, "License";
+`COPYING`).

@@ -20,7 +20,7 @@ DOS extender), built with Open Watcom on Linux. The plan is in
   (`make release-check`), the license and notice analysis, and what
   must be done before a release;
   [`docs/M4-PROVENANCE-REVIEW.md`](docs/M4-PROVENANCE-REVIEW.md), the
-  the human review of the libraries' provenance that it checks.
+  human review of the libraries' provenance that it checks.
 
 [`docs/DOS.md`](docs/DOS.md) describes how `PERL.EXE` behaves on DOS:
 installing it, `@INC`, `-e`, limits, and what DOS can't do.
@@ -78,5 +78,14 @@ against `upstream/parser.sha256`.
 
 Perl 3.044 is distributed under the GNU General Public License, version 1
 or later; see its `README` and `Copying`, fetched into
-`build/upstream/perl-3.044`. The license for perl16's own files is not yet
-decided.
+`build/upstream/perl-3.044`. perl16's own files (`patches/`, `msdos/`,
+the build, scripts and tests) are under the same license: you can
+redistribute them and/or modify them under the terms of the GNU General
+Public License as published by the Free Software Foundation, either
+version 1 or (at your option) any later version. `COPYING` is version 1,
+copied from Perl's `Copying`.
+
+libc16 and libkitchen16, which `PERL.EXE` links, are MIT-licensed
+(`build/libc16/LICENSE`, `build/libkitchen16/LICENSE`). A release of
+`PERL.EXE` comes with all of its source in a zip: Perl's, perl16's and
+both libraries' (docs/M4-RELEASE.md, sections 4 and 5).
