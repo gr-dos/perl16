@@ -40,10 +40,14 @@ Tests:
   and 4.
 - A provenance file changed from the archive's fails check 1.
 
-The build and `make test` don't run `release-check`, so development
-builds stay usable while reviews are outstanding. CI runs it in the
-`test` job as a step that may fail, and prints the result. A release
-workflow, when there is one, must run it as a step that may not.
+The build and `make test` don't run `release-check`, so a local
+build stays usable while a review is outstanding. CI runs it in the
+`test` job as a required step, since it passes with libc16 0.22 and
+libkitchen16 0.03 (it was report-only until then). So a change that
+links a library module whose review isn't in the pinned release fails
+CI until the library records the review, releases, and perl16 pins
+that release (section 6). A release workflow, when there is one, must
+run it too.
 
 **It passes** with libc16 0.22 and libkitchen16 0.03, whose
 records approve every row that names one of the 108 libc16 and 36
