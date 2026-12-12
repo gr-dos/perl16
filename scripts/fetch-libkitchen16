@@ -18,8 +18,8 @@
 
 set -eu
 
-version=0.02
-sha256=2ca356b7d2a23442b7851b10c09cfa577ee3888eaf5b4b899f10ee494162cb85
+version=0.03
+sha256=6582f38ca7208521f4e72744c4928e44fcb581e1b16597d362293ed23696a257
 
 url=${LIBKITCHEN16_URL:-https://github.com/gr-dos/libkitchen16/releases/download/v$version/libkitchen16-$version.zip}
 dir=${1:-build/libkitchen16}

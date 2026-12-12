@@ -47,12 +47,12 @@ jobs:
       - name: Test (t/ suite)
         run: make test-t
 
-      # The release gate (docs/M4-RELEASE.md): it fails until every
-      # linked library module's provenance review is recorded, so it
-      # reports here without failing the job. A release workflow must not
-      # allow it to fail.
-      - name: Release gate (report only)
-        continue-on-error: true
+      # The release gate (docs/M4-RELEASE.md): the pinned archives, the
+      # link and the provenance review. It passes since libc16 0.22 and
+      # libkitchen16 0.03 record every linked module's review, and it is
+      # required: a change that links a library module whose review
+      # isn't in the pinned release fails the job.
+      - name: Release gate
         run: make release-check
 
   # The development build (M2): Open Watcom's runtime, the reference the
