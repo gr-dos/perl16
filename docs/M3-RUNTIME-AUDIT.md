@@ -1493,13 +1493,15 @@ free.
 | | arith | string | regex | hash | subs | read | bigint | print | ctype |
 |---|---|---|---|---|---|---|---|---|---|
 | development build | 18.6 | 9.2 | 9.3 | 13.7 | 14.4 | 10.0 | 158.3 | 39.4 | 53.5 |
-| before (#33) | 40.3 | 11.6 | 10.6 | 22.1 | 17.5 | 17.7 | 185.1 | 57.5 | 67.0 |
-| with #34 | 40.3 | 11.6 | 10.6 | 17.8 | 17.4 | 17.7 | 180.1 | 36.5 | 67.0 |
+| before (#33) | 40.3 | 11.6 | 10.6 | 22.1 | 17.5 | 17.7 | 185.2 | 57.5 | 67.0 |
+| with #34 | 40.3 | 11.6 | 9.4 | 15.2 | 17.5 | 17.7 | 173.7 | 33.7 | 67.0 |
 
 `print` is now faster than in the development build, whose Open
-Watcom `sprintf` takes the long way. `hash` (numeric keys) gains 4.3 s
-and `bigint` 5 s. `arith` is arithmetic, not formatting, and doesn't
-change. `tests/smoke/numstr`, in both builds, checks `"" . $x` against
+Watcom `sprintf` takes the long way. `hash` (numeric keys) gains 6.9 s,
+`bigint` 11.5 s and `regex` 1.2 s. `arith` is arithmetic, not
+formatting, and doesn't change. (#35 first gave other figures for
+this row, which weren't the run's; these are, and a second run gave
+the same.) `tests/smoke/numstr`, in both builds, checks `"" . $x` against
 `sprintf("%.20g", $x)`, which still formats in full, for 1,110
 values:
 - whole numbers around 0, 2^16, long's limits and beyond, every power
