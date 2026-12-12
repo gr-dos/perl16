@@ -1,0 +1,116 @@
+# main only changes by merging a PR, so a push to main is a merge. If
+# VERSION names a version without a tag, build and test that merge
+# commit, check the release gate, build and check the two zips, then tag
+# it v<VERSION> and publish a GitHub release with perl16-<VERSION>-dos.zip,
+# perl16-<VERSION>-src.zip and their .sha256 (docs/M4-RELEASE.md,
+# section 5). If any step fails, nothing is published. A push whose
+# VERSION is already tagged publishes nothing. Running the workflow by
+# hand on main does the same check, to retry a release whose tag doesn't
+# exist yet (README.md, "Releasing"). As in libc16's release workflow.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check version
+        id: version
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "releases are made from main only, not $GITHUB_REF" >&2
+            exit 1
+          fi
+          version=$(cat VERSION)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "releasing v$version from $GITHUB_SHA"
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # As in ci.yml: the Open Watcom snapshot, cached per libc16 pin.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.version.outputs.new == 'true'
+        with:
+          path: build/tools
+          key: libc16-tools-ubuntu-24.04-${{ hashFiles('scripts/fetch-libc16') }}
+
+      - name: Install DOSBox-X, bison and patch
+        if: steps.version.outputs.new == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dosbox-x bison patch
+
+      - name: Build
+        if: steps.version.outputs.new == 'true'
+        run: make
+
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: make test
+
+      - name: Test (t/ suite)
+        if: steps.version.outputs.new == 'true'
+        run: make test-t
+
+      - name: Release gate
+        if: steps.version.outputs.new == 'true'
+        run: make release-check
+
+      # make test-dist runs make dist: both zips, then the binary package
+      # installed and run under DOSBox-X, and PERL.EXE rebuilt offline
+      # from the source zip, the same bytes.
+      - name: Package
+        if: steps.version.outputs.new == 'true'
+        run: make test-dist
+
+      - name: Create release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dos=build/dist/perl16-$VERSION-dos.zip
+          src=build/dist/perl16-$VERSION-src.zip
+          {
+            echo "Perl 3.044 for 16-bit DOS: an 8086 or better, DOS 3.0 or later."
+            echo
+            echo "- \`perl16-$VERSION-dos.zip\`: the binary package. Copy its \`PERL16\` directory anywhere and run \`PERL16\\PERL.EXE\`; \`README.TXT\` and \`DOS.TXT\` say more."
+            echo "- \`perl16-$VERSION-src.zip\`: all of its source, Perl's, perl16's, libc16's and libkitchen16's. \`make\` in it builds the same \`PERL.EXE\` with no network (README.md, \"Building from the source zip\")."
+            echo
+            echo "Tested under DOSBox-X on an emulated 8086 only, not yet on real DOS or hardware (#29)."
+            echo
+            echo "Licensed under the GNU General Public License, version 1 or later, like Perl; libc16 and libkitchen16 are MIT."
+            echo
+            echo "SHA-256:"
+            echo
+            echo '```text'
+            cat "$dos.sha256" "$src.sha256"
+            echo '```'
+          } > build/dist/notes.md
+          gh release create "v$VERSION" \
+            "$dos" "$dos.sha256" "$src" "$src.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "perl16 $VERSION" \
+            --notes-file build/dist/notes.md

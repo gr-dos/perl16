@@ -31,8 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y dosbox-x bison patch
 
-      # No binary is published before M4's release candidate, so none is
-      # uploaded; the release workflow (#40) will publish make dist's zips.
+      # CI uploads no binary: only the release workflow (release.yml)
+      # publishes, make dist's zips.
       - name: Build
         run: make
 

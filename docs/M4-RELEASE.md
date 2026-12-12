@@ -208,9 +208,13 @@ than the pinned releases, which are what the source zip carries.
 - `tests/dist-offline` builds `PERL.EXE` from the source zip alone, with
   every download URL pointed nowhere, and checks it is the same bytes.
 
-A release workflow (#40) will run `make`, `make test`, `make test-t`,
-`make release-check`, `make dist` and `make test-dist`, and publish
-nothing if any of them fails.
+The release workflow (`.github/workflows/release.yml`, #40) runs on each
+merge to `main` whose `VERSION` has no tag yet. It runs `make`, `make
+test`, `make test-t`, `make release-check` and `make test-dist`, and
+publishes nothing if any of them fails. Otherwise it tags the commit
+`v<VERSION>` and publishes both zips and their `.sha256` (README.md,
+"Releasing"). Release 0.01 is tested under emulation only; fixes from
+#29's tests on real DOS and hardware go into 0.02.
 
 ## 6. Re-pinning after a provenance correction
 
