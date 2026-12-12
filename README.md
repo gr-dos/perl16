@@ -33,9 +33,9 @@ drive and finds its `LIB` directory itself. It reports stack overflow
 instead of crashing, and passes its smoke, installation and Perl 3
 regression tests on an emulated 8086. Tests on physical hardware and
 the human review of the libraries' provenance records remain
-(docs/M3-REPORT.md, section 7). There is no release yet: `make dist`
-builds a release's two zips, but **no binary may be published before
-M4's release candidate** (DESIGN.md, section 8; #40). The M2 development build, linked with Open
+(docs/M3-REPORT.md, section 7). The first release, 0.01, is tested
+under emulation only; fixes from testing on real DOS and hardware (#29)
+go into 0.02 (#40). The M2 development build, linked with Open
 Watcom's runtime, is still there for comparison (`make dev`), and must
 never be published.
 
@@ -97,12 +97,22 @@ fetched, since it's a build tool and not in the zip. To build offline,
 put the snapshot libc16 names (`build/libc16/tools/fetch-watcom`) in
 `build/tools/ow-snapshot.tar.xz` first. Bison 3.8.2 is needed as above.
 
-### Versions
+### Releasing
 
-`VERSION` is perl16's version: `perl -v` shows it after Perl's own
-banner, and the release is tagged `v` and the version, as in gr-dos's
-other projects. Changing it means changing `tests/smoke/version.out`
-too.
+`VERSION` is perl16's version, DOS style (0.01, 0.02, ...), as in
+gr-dos's other projects: `perl -v` shows it after Perl's own banner.
+Changing it means changing `tests/smoke/version.out` too.
+
+When a pull request that changes `VERSION` is merged to `main`, the
+release workflow (`.github/workflows/release.yml`) builds and tests the
+merge commit, checks the release gate, and builds and checks the two
+zips (`make test-dist`). Only if all of that passes does it tag the
+commit `v<VERSION>` and publish a GitHub release with both zips and
+their `.sha256`. A push to `main` whose `VERSION` is already tagged
+publishes nothing. Running the workflow by hand on `main` does the same
+check, which retries a release that failed before its tag was made. If
+publishing itself fails partway, delete the release and its tag, then
+run it by hand.
 
 ## License
 
