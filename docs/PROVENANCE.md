@@ -41,6 +41,7 @@ its reasons.
 | `0014-popen-command.patch` | perl16 | `msdos/popen.c` | a write pipe keeps its own copy of the command, which it runs at the close; it ran nothing (#31) |
 | `0015-std-streams.patch` | perl16 | `doio.c` | `STDOUT` and `STDERR` keep libc16's `stdout` and `stderr` when reopened or closed, so `warn`, `die` and `>-` still reach them; runtime build only |
 | `0016-intstr.patch` | perl16 | `str.c` | a whole number with \|x\| < 2^31 to text without `sprintf("%.20g")`, exactly as it gives it; runtime build only (#34) |
+| `0017-version.patch` | perl16 | `perly.c` | `perl -v` shows perl16's version, from `VERSION` (#40) |
 
 ## What `PERL.EXE` is linked from
 
@@ -94,6 +95,7 @@ the procedure for changing the pin.
 | `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.22 and libkitchen16 0.03, each checked by its release's SHA-256 |
 | `scripts/check-link`, `scripts/check-provenance`, `tests/link/*` | the link checks of the runtime build, DESIGN.md's release gate, and check-link's own test (M3.4, #12) |
 | `scripts/release-check`, `tests/provenance/*` | the release gate, `make release-check`, and check-provenance's own test (M4, #28; docs/M4-RELEASE.md) |
+| `VERSION`, `scripts/make-dist`, `scripts/fetch-lib-src`, `dist/README.TXT`, `tests/run-package`, `tests/dist-offline` | the release's version, its binary package and source zip, `make dist` and `make test-dist` (M4, #40; docs/M4-RELEASE.md, section 5) |
 | `scripts/*`, `tests/*`, `Makefile` | build, audit and test tooling |
 | `upstream/*.sha256` | hashes of the upstream source, reference material and generated parser |
 

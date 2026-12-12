@@ -154,26 +154,63 @@ each claim above against the text it cites: Perl's `README` and
 `LICENSE-PROVENANCE.md`, M0-AUDIT.md section 3 for the parser, and
 `make release-check` for the absence of Open Watcom text.
 
-## 5. The package (to do in M4)
+## 5. The package
 
-A release package, built from a tag, carries:
-- `PERL.EXE`, with `make release-check` passing on that build;
-- the `LIB` files, from Perl 3.044's `lib/`;
-- the GPL text (`COPYING`), Perl's `README` notices, perl16's license
-  statement (README.md, "License"), and libc16's and libkitchen16's
-  `LICENSE`;
-- `docs/DOS.md` or a text version of it;
-- all of the corresponding source (section 4), as one zip published in
-  the same release, from which the package can be built:
-  - Perl 3.044 at tag `perl-3.044`;
-  - perl16 at the release's tag: `patches/`, `msdos/`, the Makefile,
-    `scripts/` and `tests/`;
-  - libc16 and libkitchen16 at their pinned release tags (their
-    `-src.tar.gz` release assets, whose checksums they publish).
+`make dist` (`scripts/make-dist`) builds a release's two zips in
+`build/dist`, each with a `.sha256` in `sha256sum`'s format. They are the
+same bytes every time from the same commit: their entries are sorted,
+and every file has the commit's time, in UTC. VERSION (`VERSION`) names
+them, and `perl -v` shows it (#40).
 
-No such workflow exists yet. When it is written, it runs `make`, `make
-test`, `make test-t` and `make release-check`, and publishes nothing if
-any of them fails.
+**`perl16-VERSION-dos.zip`, the binary package**, is one directory,
+`PERL16`, to copy anywhere (`docs/DOS.md`, "Installing"):
+- `PERL.EXE`, the runtime build. The release workflow runs `make
+  release-check` on that build;
+- `LIB\`, Perl 3.044's `lib/` in upper-case 8.3 names, except:
+  - `syslog.pl` and `nsyslog.pl` are left out. They need sockets, which
+    perl16 doesn't have, and `syslog.ph`, which Unix's `h2ph` makes;
+  - `importenv.pl` is `IMPORTEN.PL`. `require 'importenv.pl'` still
+    finds it, since DOS cuts each part of a name to 8.3 (#40);
+  - `perldb.pl` is in, though not yet adapted to DOS (#41);
+- `README.TXT` (`dist/README.TXT`): what perl16 is, installing, the
+  files, the licenses, and where the source is;
+- `DOS.TXT`, `docs/DOS.md`;
+- the notices of section 4: `COPYING`, GPL v1; `PERL.TXT`, Perl's
+  `README`; `LIBC16.TXT` and `LIBK16.TXT`, the libraries' `LICENSE`.
+
+The text files have CR LF line ends; `PERL.EXE` and `LIB` are unchanged.
+
+**`perl16-VERSION-src.zip`, all of the corresponding source** (section
+4, decision 2), is one directory, `perl16-VERSION`:
+- this repository's tracked files at the release's commit: `patches/`,
+  `msdos/`, the Makefile, `scripts/`, `tests/`, the docs, `COPYING`;
+- Perl 3.044, tag `perl-3.044`, in `build/upstream/perl-3.044`;
+- the pinned libc16 and libkitchen16 release zips, as `build/libc16.zip`
+  and `build/libkitchen16.zip`;
+- their source archives, `-src.tar.gz`, at the pinned tags, in
+  `build/lib-src` (`scripts/fetch-lib-src`, which checks them against
+  the SHA-256 the releases publish).
+
+Those are the places `make` looks, and the fetch scripts check what's
+there before downloading, so `make` in that directory builds the same
+`PERL.EXE` with no network (README.md, "Building from the source zip").
+Open Watcom, a build tool, isn't in the zip.
+
+`make dist` refuses a working tree with changes to tracked files, so the
+source zip is the source of what was built. It refuses libraries other
+than the pinned releases, which are what the source zip carries.
+
+`make test-dist` checks both zips:
+- `tests/run-package` checks the binary package's file list and line
+  ends. It then installs the package under DOSBox-X and runs it through
+  `PATH`: `perl -v`, `require` of `LIB` files (`importenv.pl` among
+  them), and `perl -d` with its commands from a file;
+- `tests/dist-offline` builds `PERL.EXE` from the source zip alone, with
+  every download URL pointed nowhere, and checks it is the same bytes.
+
+A release workflow (#40) will run `make`, `make test`, `make test-t`,
+`make release-check`, `make dist` and `make test-dist`, and publish
+nothing if any of them fails.
 
 ## 6. Re-pinning after a provenance correction
 

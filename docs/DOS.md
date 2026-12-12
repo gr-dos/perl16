@@ -7,8 +7,8 @@ libkitchen16 instead of Open Watcom's C runtime. The measurements and
 decisions behind it are in [M3-REPORT.md](M3-REPORT.md) and, for what
 M2 settled, [M2-REPORT.md](M2-REPORT.md). The M2 development build
 (`make dev`) still exists for comparison; where it behaves differently,
-"Development build" below says how. There is no release yet: M4 makes
-the release candidate, and no binary may be distributed before it.
+"Development build" below says how. The binary package carries this
+file as `DOS.TXT`.
 
 ## Requirements
 

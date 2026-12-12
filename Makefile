@@ -33,12 +33,20 @@
 #                    (scripts/audit-libc16; docs/M3-RUNTIME-AUDIT.md)
 #   make reference   fetch the historical MS-DOS port material into
 #                    build/reference (not needed to build)
+#   make dist        the release's two zips in build/dist: the binary
+#                    package, perl16-VERSION-dos.zip, and all of its
+#                    source, perl16-VERSION-src.zip, each with a .sha256
+#                    (scripts/make-dist; docs/M4-RELEASE.md, section 5)
+#   make test-dist   install the binary package under DOSBox-X and run it
+#                    (tests/run-package), and build PERL.EXE again from
+#                    the source zip alone, offline, and compare
 #   make clean       remove build products; keep downloads and tools
 #
 # build/dev/PERL.EXE, the build/var variants and the test tools linked
 # with Open Watcom's C runtime (ERR2OUT.EXE, TAILTST.EXE) are development
 # and test binaries only and must never be published (docs/DESIGN.md,
-# section 8). No binary is published before M4's release candidate.
+# section 8). Only the runtime build's PERL.EXE is published, in the
+# binary package (make dist).
 #
 # The source is tag perl-3.044 (scripts/fetch-upstream) with patches/*
 # applied in order, msdos/ flattened into the top directory as the
@@ -49,6 +57,10 @@
 # The Open Watcom toolchain is the snapshot pinned by libc16, fetched by
 # the libc16 tree's tools/fetch-watcom into build/tools, as in the other
 # gr-dos *16 projects.
+
+# perl16's version (VERSION): perl -v shows it (patches/0017-version.patch)
+# and the release is tagged v$(VERSION).
+VERSION     := $(shell cat VERSION)
 
 UPSTREAM    := build/upstream/perl-3.044
 SRC         := build/src
@@ -90,7 +102,8 @@ AS          = wasm
 STACK       ?= 51k
 STK16_MARGIN ?= 2048
 DGROUP_MIN_FREE ?= 2048
-DEV_CFLAGS  = -q -zq -ml -0 -zc -bt=dos -DMSDOS -DCRIPPLED_CC -I$(SRC) \
+DEV_CFLAGS  = -q -zq -ml -0 -zc -bt=dos -DMSDOS -DCRIPPLED_CC \
+              -DP16_VERSION=$(VERSION) -I$(SRC) \
               -Imsdos -I$$WATCOM/h -fi=msdos/p16rt.h
 DEV_AFLAGS  = -q -ml -0 -dSTK16_MARGIN=$(STK16_MARGIN)
 DEV_LDOPTS  = disable 1027 option quiet, stack=$(STACK)
@@ -118,7 +131,7 @@ DEV_OBJS    = $(DEV)/stk16.obj $(PERL_NAMES:%=$(DEV)/%.obj) \
 RT          := build/rt
 RT_NAMES    = environ exec16 p16fp harderr ctype16 bufout stdredir
 RT_CFLAGS   = -q -zq -zl -zld -x -ml -0 -fpc -zc -bt=dos -DMSDOS \
-              -DCRIPPLED_CC -DP16_RT -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos -zt=$(RT_ZT) \
+              -DCRIPPLED_CC -DP16_RT -DP16_VERSION=$(VERSION) -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos -zt=$(RT_ZT) \
               -I$(LIBKITCHEN16_DIR)/include -I$(LIBC16_DIR)/include
 RT_AFLAGS   = $(DEV_AFLAGS) -dP16_RT
 RT_OBJS     = $(RT)/stk16.obj $(PERL_NAMES:%=$(RT)/%.obj) \
@@ -304,6 +317,9 @@ $(RT)/%.obj: msdos/%.c $(P16_HEADERS) $(RT_SYMS) $(TOOLS_ENV) \
 
 $(SRC)/%.c: $(SRC)/.stamp ;
 
+# perl -v shows VERSION.
+$(DEV)/perly.obj $(RT)/perly.obj: VERSION
+
 # The assembled source tree.
 $(SRC)/.stamp: $(UPSTREAM)/.git-tree $(PATCHES) scripts/yacc-perl \
   upstream/parser.sha256
@@ -487,6 +503,26 @@ provenance-worksheet: $(RT)/PERL.EXE scripts/check-provenance
 	  $(LIBC16L) | sed 's/^### /#### /; s/^## /### /' > $(RT)/worksheet.md
 	perl -0pi -e 'BEGIN { local $$/; open my $$f, "<", "$(RT)/worksheet.md" or die; $$w = <$$f>; } s/(\n## 5\. The worksheet\n\n).*\z/$$1$$w/s or die "no section 5\n"' \
 	  docs/M4-PROVENANCE-REVIEW.md
+
+# The release's two zips (scripts/make-dist; docs/M4-RELEASE.md, section
+# 5): the binary package and all of its source, with the libraries'
+# source archives (scripts/fetch-lib-src). Only from the pinned library
+# releases, whose zips go in the source zip.
+DIST        := build/dist
+dist: $(RT)/PERL.EXE $(UPSTREAM)/.git-tree scripts/make-dist \
+  scripts/fetch-lib-src dist/README.TXT docs/DOS.md COPYING VERSION
+	test "$(LIBC16_ROOT)" = build/libc16 && \
+	  test "$(LIBKITCHEN16_ROOT)" = build/libkitchen16 || \
+	  { echo "make dist: only with the pinned libraries" >&2; exit 1; }
+	sh scripts/fetch-lib-src build/lib-src
+	perl scripts/make-dist $(DIST) $(VERSION) $(RT)/PERL.EXE $(UPSTREAM) \
+	  $(LIBC16_DIR) $(LIBKITCHEN16_DIR)
+
+# The binary package installed and run under DOSBox-X, and PERL.EXE built
+# again from the source zip alone, with no network: the same bytes.
+test-dist: dist
+	perl tests/run-package $(DIST)/perl16-$(VERSION)-dos.zip $(VERSION)
+	sh tests/dist-offline $(DIST)/perl16-$(VERSION)-src.zip $(RT)/PERL.EXE
 
 reference:
 	sh scripts/fetch-reference build/reference

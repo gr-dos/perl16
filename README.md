@@ -33,15 +33,15 @@ drive and finds its `LIB` directory itself. It reports stack overflow
 instead of crashing, and passes its smoke, installation and Perl 3
 regression tests on an emulated 8086. Tests on physical hardware and
 the human review of the libraries' provenance records remain
-(docs/M3-REPORT.md, section 7). There is no release yet: M4 makes the
-release candidate, and **no binary may be published before it**
-(DESIGN.md, section 8). The M2 development build, linked with Open
+(docs/M3-REPORT.md, section 7). There is no release yet: `make dist`
+builds a release's two zips, but **no binary may be published before
+M4's release candidate** (DESIGN.md, section 8; #40). The M2 development build, linked with Open
 Watcom's runtime, is still there for comparison (`make dev`), and must
 never be published.
 
 ## Building
 
-You need: `make`, `git`, `curl`, `unzip`, `xz`, `patch`, GNU Bison 3.8.2
+You need: `make`, `git`, `curl`, `unzip`, `zip`, `xz`, `patch`, GNU Bison 3.8.2
 (the parser is pinned to it; `make BISON=...` selects another binary),
 Perl 5.36 or later and, for the tests, `dosbox-x`.
 
@@ -55,6 +55,10 @@ Perl 5.36 or later and, for the tests, `dosbox-x`.
     make test-t-dev # the t/ suite under it
     make release-check  # the release gate: pinned archives, link and
                         # provenance review (docs/M4-RELEASE.md)
+    make dist       # the release's binary package and source zip, in
+                    # build/dist (docs/M4-RELEASE.md, section 5)
+    make test-dist  # the binary package installed and run under DOSBox-X,
+                    # and PERL.EXE rebuilt offline from the source zip
     make variants   # the M1 experimental builds, in build/var
     make measure    # the M1 stack and memory measurements
     make audit      # what the interpreter needs from a C runtime, with
@@ -73,6 +77,32 @@ Perl 5.36 or later and, for the tests, `dosbox-x`.
 It then applies `patches/` and generates the parser, which it checks
 against `upstream/parser.sha256`.
 [`docs/PROVENANCE.md`](docs/PROVENANCE.md) lists every input and change.
+
+### Building from the source zip
+
+A release's `perl16-VERSION-src.zip` holds all of the source of its
+`PERL.EXE`: this repository at the release's tag, and what `make` would
+fetch, where it looks for it: Perl 3.044 in `build/upstream`, the
+libc16 and libkitchen16 release zips in `build`, and the libraries'
+source archives in `build/lib-src`. So `make` builds the same
+`PERL.EXE` with no network:
+
+    unzip -DD perl16-VERSION-src.zip    # -DD: files get the current time
+    cd perl16-VERSION
+    make
+
+`-DD` matters west of UTC: the zip's times are the commit's, in UTC,
+and `make` warns about files from the future. Only Open Watcom is
+fetched, since it's a build tool and not in the zip. To build offline,
+put the snapshot libc16 names (`build/libc16/tools/fetch-watcom`) in
+`build/tools/ow-snapshot.tar.xz` first. Bison 3.8.2 is needed as above.
+
+### Versions
+
+`VERSION` is perl16's version: `perl -v` shows it after Perl's own
+banner, and the release is tagged `v` and the version, as in gr-dos's
+other projects. Changing it means changing `tests/smoke/version.out`
+too.
 
 ## License
 
