@@ -50,8 +50,8 @@ libraries and nothing else:
 
 | Library | License | Pinned by | Provenance |
 |---|---|---|---|
-| libc16 0.21, `LIBC16L.LIB` (large model) | MIT | `scripts/fetch-libc16`, by the release's SHA-256 | its `docs/LICENSE-PROVENANCE.md`: written clean-room from behavioural specs, with no Open Watcom runtime source read and none of its libraries disassembled, and a similarity audit against them (`docs/AUDIT.txt`) |
-| libkitchen16 0.02, `LIBK16L.LIB` (large model) | MIT | `scripts/fetch-libkitchen16`, likewise | its `docs/LICENSE-PROVENANCE.md`, on the same policy |
+| libc16 0.22, `LIBC16L.LIB` (large model) | MIT | `scripts/fetch-libc16`, by the release's SHA-256 | its `docs/LICENSE-PROVENANCE.md`: written clean-room from behavioural specs, with no Open Watcom runtime source read and none of its libraries disassembled, and a similarity audit against them (`docs/AUDIT.txt`) |
+| libkitchen16 0.03, `LIBK16L.LIB` (large model) | MIT | `scripts/fetch-libkitchen16`, likewise | its `docs/LICENSE-PROVENANCE.md`, on the same policy |
 
 The link checks this: `scripts/check-link` fails it if the map has a
 module or library from anything else, or an object asks for a default
@@ -91,7 +91,7 @@ the procedure for changing the pin.
 | `msdos/stdredir.c`, `stdredir.h` | reopening `STDOUT` and `STDERR` by moving handle 1 or 2 with `dup2`, keeping libc16's `stdout` and `stderr`; runtime build only |
 | `msdos/sswitch.c`, `msdos/brk16.asm` | running Perl on a stack segment of its own (SS != DS); M1 experiment, not in the default build |
 | `scripts/audit-include/*` | audit-only stand-ins for what libc16's and libkitchen16's headers lack, used by `scripts/audit-libc16` and never by the build; written from ISO C and POSIX (their `README`; docs/M3-RUNTIME-AUDIT.md, section 2) |
-| `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.21 and libkitchen16 0.02, each checked by its release's SHA-256 |
+| `scripts/fetch-libc16`, `scripts/fetch-libkitchen16` | copies of libc16's and libkitchen16's `consumers/` fetch scripts (MIT), set to the pinned releases: libc16 0.22 and libkitchen16 0.03, each checked by its release's SHA-256 |
 | `scripts/check-link`, `scripts/check-provenance`, `tests/link/*` | the link checks of the runtime build, DESIGN.md's release gate, and check-link's own test (M3.4, #12) |
 | `scripts/release-check`, `tests/provenance/*` | the release gate, `make release-check`, and check-provenance's own test (M4, #28; docs/M4-RELEASE.md) |
 | `scripts/*`, `tests/*`, `Makefile` | build, audit and test tooling |

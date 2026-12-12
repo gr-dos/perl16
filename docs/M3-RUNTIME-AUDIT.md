@@ -11,8 +11,8 @@ Measured on 2026-11-17 with:
 
 - Open Watcom 2026-10-01-Build, the snapshot both libc16 0.04 and 0.07 pin;
 - libc16 0.07 (then the latest release, `c23f0c7`), pinned at the time in
-  `scripts/fetch-libc16` (perl16 now pins libc16 0.21 and libkitchen16
-  0.02: sections 11.6 and 11.7);
+  `scripts/fetch-libc16` (perl16 now pins libc16 0.22 and libkitchen16
+  0.03: sections 11.6 and 11.7, and docs/M4-RELEASE.md);
 - Perl 3.044 plus `patches/0001`–`0008`, as at the M2 merge (`51df9eb`).
 
 Section 13 has the commands that reproduce every number.

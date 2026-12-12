@@ -47,10 +47,11 @@ jobs:
       - name: Test (t/ suite)
         run: make test-t
 
-      # The release gate (docs/M4-RELEASE.md): it fails until every
-      # linked library module's provenance review is recorded, so it
-      # reports here without failing the job. A release workflow must not
-      # allow it to fail.
+      # The release gate (docs/M4-RELEASE.md). It passes since libc16
+      # 0.22 and libkitchen16 0.03 record every linked module's review,
+      # but a change that links a module not yet reviewed fails it, so
+      # it reports here without failing the job. A release workflow must
+      # not allow it to fail.
       - name: Release gate (report only)
         continue-on-error: true
         run: make release-check

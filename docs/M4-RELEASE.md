@@ -45,22 +45,22 @@ builds stay usable while reviews are outstanding. CI runs it in the
 `test` job as a step that may fail, and prints the result. A release
 workflow, when there is one, must run it as a step that may not.
 
-**Today it fails, as it should**, only on check 3:
-- none of the 101 libc16 modules and 36 libkitchen16 modules in a
-  table row has a recorded review;
-- libc16's `systeme` and `envblock` have no row.
+**It passes** with libc16 0.22 and libkitchen16 0.03, whose
+records approve every row that names one of the 108 libc16 and 36
+libkitchen16 modules `PERL.EXE` links (M4-PROVENANCE-REVIEW.md). Until
+then it failed, as it should, only on check 3.
 
 ## 2. #28's items
 
 | Item | State | Who |
 |---|---|---|
-| Rows for libc16's `systeme` and `envblock` | drafted (M4-PROVENANCE-REVIEW.md, section 4); to be added to libc16's table | libc16 |
-| Human review of each linked libc16 module, recorded in libc16's provenance file | the worksheet lists the 24 rows and 2 prose-only members (M4-PROVENANCE-REVIEW.md) | **human reviewer**, in libc16 |
-| The same for libkitchen16 | the worksheet lists its 5 rows | **human reviewer**, in libkitchen16 |
+| Rows for libc16's `systeme` and `envblock` | done: row 44 (gr-dos/libc16#65), in libc16 0.22 | libc16 |
+| Human review of each linked libc16 module, recorded in libc16's provenance file | done: all 28 rows approved (gr-dos/libc16#64, #66, #67), in libc16 0.22 | **human reviewer**, in libc16 |
+| The same for libkitchen16 | done: all 5 rows approved (gr-dos/libkitchen16#10, #11), in libkitchen16 0.03 | **human reviewer**, in libkitchen16 |
 | MIT notices, third-party attribution, compatibility with Perl 3.044 | analysed in section 4; the package must carry the notices and source of section 5 | **human decision** on section 4; perl16's own license |
 | The release gate: a row and a recorded review for every linked member, failing, not warning | done: `check-provenance --release`, `make release-check` | perl16 (this branch) |
 | `check-link` kept, and the checker exercised with passing and failing fixtures | done: `tests/link/run`, `tests/provenance/run` | perl16 (this branch) |
-| Rerun against the exact pinned archives; a new pin's SHA-256 recorded and verified | done for today's pins (check 1); to be rerun after each re-pin (section 6) | perl16, at each re-pin |
+| Rerun against the exact pinned archives; a new pin's SHA-256 recorded and verified | done for libc16 0.22 and libkitchen16 0.03 (check 1); to be rerun after each re-pin (section 6) | perl16, at each re-pin |
 | The evidence and remaining constraints in an M4 report or checklist | this file and M4-PROVENANCE-REVIEW.md | perl16 (this branch) |
 
 ## 3. How a review is recorded
@@ -75,10 +75,10 @@ Free text such as "as above", or a date without a name, doesn't count.
 A member counts as reviewed only when every row naming it is approved:
 its own row and every row that changes it.
 
-The Review column doesn't exist yet in either library. Adopting it is a
-change to both libraries' provenance format. If the libraries prefer
-another form, `read_provenance` in `scripts/check-provenance` and the
-fixtures in `tests/provenance` change with it.
+Both libraries adopted the Review column for these reviews (libc16
+0.22, libkitchen16 0.03). If either changes the form, `read_provenance`
+in `scripts/check-provenance` and the fixtures in `tests/provenance`
+change with it.
 
 ## 4. Licenses and notices
 
@@ -89,8 +89,8 @@ fixtures in `tests/provenance` change with it.
 |---|---|---|
 | Perl 3.044, Larry Wall; the MS-DOS port, Diomidis Spinellis | GPL-1.0-or-later (`README`, `Copying`) | the copyright notices and the GPL text with the binary (GPL v1, sections 1 and 3); the complete corresponding source, or a written offer valid for three years (section 3a or 3b) |
 | perl16's patches and `msdos/` | **not yet chosen** (README.md; M0-AUDIT.md, section 3) | must be GPL-compatible, since `PERL.EXE` is a work based on Perl |
-| libc16 0.21 | MIT, "Copyright (c) 2026 Graham Ollis" (`LICENSE`) | the copyright and permission notice in all copies or substantial portions; MIT is compatible with the GPL |
-| libkitchen16 0.02 | MIT, same notice | the same |
+| libc16 0.22 | MIT, "Copyright (c) 2026 Graham Ollis" (`LICENSE`) | the copyright and permission notice in all copies or substantial portions; MIT is compatible with the GPL |
+| libkitchen16 0.03 | MIT, same notice | the same |
 | the parser, `perl.c` from Bison 3.8.2 | the grammar's terms, by Bison's skeleton exception (M0-AUDIT.md, section 3) | nothing beyond Perl's |
 
 **Findings:**
@@ -160,7 +160,7 @@ needs a new library release. perl16 then:
    and records the new SHA-256 in docs/PROVENANCE.md.
 
 Today's pins:
-- libc16 0.21:
-  `5d829957f41ba284aea9f65985d5dc7aa024971daff4a0ac063569a39f32ef52`
-- libkitchen16 0.02:
-  `2ca356b7d2a23442b7851b10c09cfa577ee3888eaf5b4b899f10ee494162cb85`
+- libc16 0.22:
+  `d2611e95ebf7a3f4f781fc9f324bf7de077edd24f62b8f34f45972ade74852ae`
+- libkitchen16 0.03:
+  `6582f38ca7208521f4e72744c4928e44fcb581e1b16597d362293ed23696a257`
