@@ -276,8 +276,8 @@ tools, which DESIGN.md, section 8 allows.
   `make release-check` enforces both, and passes; [M4-RELEASE.md](M4-RELEASE.md)
   has the gate and the license analysis, and
   [M4-PROVENANCE-REVIEW.md](M4-PROVENANCE-REVIEW.md) the worksheet.
-- **perl16's own license** is still to be chosen (README.md;
-  M0-AUDIT.md, section 3).
+- **perl16's own license**: decided since this report,
+  GPL-1.0-or-later like Perl's (README.md; M4-RELEASE.md, section 4).
 - **The package.** The layout (`PERL.EXE` and which of Perl 3's `lib`
   files go in `LIB`), the notices (Perl's GPL and `Copying`, libc16's
   and libkitchen16's MIT licenses), and the means to get the

@@ -61,7 +61,7 @@ then it failed, as it should, only on check 3.
 | Rows for libc16's `systeme` and `envblock` | done: row 44 (gr-dos/libc16#65), in libc16 0.22 | libc16 |
 | Human review of each linked libc16 module, recorded in libc16's provenance file | done: all 28 rows approved (gr-dos/libc16#64, #66, #67), in libc16 0.22 | **human reviewer**, in libc16 |
 | The same for libkitchen16 | done: all 5 rows approved (gr-dos/libkitchen16#10, #11), in libkitchen16 0.03 | **human reviewer**, in libkitchen16 |
-| MIT notices, third-party attribution, compatibility with Perl 3.044 | analysed in section 4; the package must carry the notices and source of section 5 | **human decision** on section 4; perl16's own license |
+| MIT notices, third-party attribution, compatibility with Perl 3.044 | analysed in section 4. Decided: perl16 is GPL-1.0-or-later, and each release carries all its source as a zip. The package must carry the notices and source of section 5 | **human review** of section 4's analysis |
 | The release gate: a row and a recorded review for every linked member, failing, not warning | done: `check-provenance --release`, `make release-check` | perl16 (this branch) |
 | `check-link` kept, and the checker exercised with passing and failing fixtures | done: `tests/link/run`, `tests/provenance/run` | perl16 (this branch) |
 | Rerun against the exact pinned archives; a new pin's SHA-256 recorded and verified | done for libc16 0.22 and libkitchen16 0.03 (check 1); to be rerun after each re-pin (section 6) | perl16, at each re-pin |
@@ -92,7 +92,7 @@ change with it.
 | Component in `PERL.EXE` | License | What it asks of a binary distribution |
 |---|---|---|
 | Perl 3.044, Larry Wall; the MS-DOS port, Diomidis Spinellis | GPL-1.0-or-later (`README`, `Copying`) | the copyright notices and the GPL text with the binary (GPL v1, sections 1 and 3); the complete corresponding source, or a written offer valid for three years (section 3a or 3b) |
-| perl16's patches and `msdos/` | **not yet chosen** (README.md; M0-AUDIT.md, section 3) | must be GPL-compatible, since `PERL.EXE` is a work based on Perl |
+| perl16's patches, `msdos/` and build | GPL-1.0-or-later, as Perl (README.md, `COPYING`) | the same as Perl's |
 | libc16 0.22 | MIT, "Copyright (c) 2026 Graham Ollis" (`LICENSE`) | the copyright and permission notice in all copies or substantial portions; MIT is compatible with the GPL |
 | libkitchen16 0.03 | MIT, same notice | the same |
 | the parser, `perl.c` from Bison 3.8.2 | the grammar's terms, by Bison's skeleton exception (M0-AUDIT.md, section 3) | nothing beyond Perl's |
@@ -120,31 +120,50 @@ change with it.
   by an AI may not be protected by copyright, and that nothing in them
   restricts redistribution of it. That doesn't restrict distribution
   under the GPL, but the reviewer should confirm that reading.
+- **The standard-library exception doesn't help a perl16 release.**
+  GPL v1 section 3 excuses "standard libraries that accompany the
+  operating system on which the executable file runs". A GR-DOS that
+  ships libc16 (and libkitchen16) as its standard libraries might rely
+  on it for a `PERL.EXE` it distributes. But perl16 runs on MS-DOS and
+  FreeDOS too, which don't include them. And GPL v2's version of the
+  exception, which "or later" lets a distributor choose, excludes a
+  component that "itself accompanies the executable". The libraries'
+  source is MIT and published at every tag, so every release includes
+  it instead (decision 2).
 - **Perl's README note.** Perl's README gives Larry Wall's
   interpretation that scripts and certain linked object code don't fall
   under the GPL. It doesn't change what a binary of the interpreter
   itself needs.
 
-**Decisions for a human:**
-1. perl16's own license (README.md says it is not yet decided). It must
-   be GPL-compatible. Any choice that is applies to the patches and
-   `msdos/`.
-2. How the source is provided: in the release (GPL v1 3a), or by a
-   written offer (3b). The first is simpler for a small DOS package.
-3. Whether the analysis above is right.
+**Decisions:**
+1. perl16's own license: **GPL-1.0-or-later**, as Perl's (decided
+   2026-12-12; README.md, `COPYING`). It covers the patches, `msdos/`,
+   the build, scripts and tests.
+2. How the source is provided: **in the release** (GPL v1 3a). Each
+   release carries all of its source as one zip (section 5): Perl's,
+   perl16's and both libraries'. GPL v1 asks that the source
+   "accompany" the binary. A zip in the same release does that for
+   anyone who downloads both, and GPL v2's "equivalent access" from
+   the same place covers it explicitly. To meet v1's wording alone, put
+   the source zip inside the binary package too.
+3. Whether the analysis above is right: **still for a human**.
 
 ## 5. The package (to do in M4)
 
 A release package, built from a tag, carries:
 - `PERL.EXE`, with `make release-check` passing on that build;
 - the `LIB` files, from Perl 3.044's `lib/`;
-- the GPL text (`Copying`), Perl's `README` notices, and libc16's and
-  libkitchen16's `LICENSE`;
+- the GPL text (`COPYING`), Perl's `README` notices, perl16's license
+  statement (README.md, "License"), and libc16's and libkitchen16's
+  `LICENSE`;
 - `docs/DOS.md` or a text version of it;
-- the corresponding source (section 4):
+- all of the corresponding source (section 4), as one zip published in
+  the same release, from which the package can be built:
   - Perl 3.044 at tag `perl-3.044`;
-  - `patches/`, `msdos/` and the build;
-  - libc16 and libkitchen16 at their pinned release tags.
+  - perl16 at the release's tag: `patches/`, `msdos/`, the Makefile,
+    `scripts/` and `tests/`;
+  - libc16 and libkitchen16 at their pinned release tags (their
+    `-src.tar.gz` release assets, whose checksums they publish).
 
 No such workflow exists yet. When it is written, it runs `make`, `make
 test`, `make test-t` and `make release-check`, and publishes nothing if
