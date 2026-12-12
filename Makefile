@@ -118,7 +118,7 @@ DEV_OBJS    = $(DEV)/stk16.obj $(PERL_NAMES:%=$(DEV)/%.obj) \
 RT          := build/rt
 RT_NAMES    = environ exec16 p16fp harderr ctype16 bufout stdredir
 RT_CFLAGS   = -q -zq -zl -zld -x -ml -0 -fpc -zc -bt=dos -DMSDOS \
-              -DCRIPPLED_CC -DP16_RT -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos \
+              -DCRIPPLED_CC -DP16_RT -fi=msdos/p16rt.h -wx -I$(SRC) -Imsdos -zt=$(RT_ZT) \
               -I$(LIBKITCHEN16_DIR)/include -I$(LIBC16_DIR)/include
 RT_AFLAGS   = $(DEV_AFLAGS) -dP16_RT
 RT_OBJS     = $(RT)/stk16.obj $(PERL_NAMES:%=$(RT)/%.obj) \
@@ -130,6 +130,13 @@ RT_OBJS     = $(RT)/stk16.obj $(PERL_NAMES:%=$(RT)/%.obj) \
 # rather than overflowing DGROUP. STK16_MARGIN is the development
 # build's 2 KB.
 RT_STACK    ?= 53k
+# wcc's data threshold (#5): an object larger than RT_ZT bytes, such as
+# buf, opname, stab_index or regcomp's regdummy, goes in a far segment
+# of its own rather than DGROUP. The large model reaches all data through
+# far pointers, so nothing changes but where they are: 3.6 KB more of
+# DGROUP free for 1.9 KB of code, at no measurable cost in speed
+# (docs/M3-RUNTIME-AUDIT.md, section 11.7).
+RT_ZT       ?= 256
 RT_DGROUP_MIN_FREE ?= 128
 RT_LDOPTS   = option quiet, nodefaultlibs, stack=$(RT_STACK)
 RT_SYMS     = $(RT)/libc16.lst $(RT)/libk16.lst

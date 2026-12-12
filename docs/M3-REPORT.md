@@ -138,6 +138,10 @@ of `DGROUP` (gr-dos/libkitchen16#6).
   near heap for child processes; libc16 needs none, so the stack takes
   it. `check-dgroup` keeps 128 bytes in reserve, so more static data
   fails the link before it can overflow `DGROUP`.
+
+  Since #5, objects over 256 bytes are compiled into far segments
+  (`-zt=256`), which leaves 3.8 KB of `DGROUP` free beside the same
+  53 KB stack, at no cost in speed (M3-RUNTIME-AUDIT.md, section 11.7).
 - **The stack check** (`stk16.asm`) keeps its 2 KB margin for library
   code, which isn't checked. A smaller margin bought only 4 to 6
   levels of recursion (M3-RUNTIME-AUDIT.md, section 11.7).
